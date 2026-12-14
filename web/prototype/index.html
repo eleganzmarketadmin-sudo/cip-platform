@@ -108,7 +108,7 @@ input[type=text],input[type=search],input[type=number],input[type=date],select,t
 <body>
 <div id="root"></div>
 <script type="text/babel" data-presets="react">
-const {useState,useMemo,useEffect} = React;
+const {useState,useMemo,useEffect,useContext} = React;
 
 /* ============================= DONNÉES DE DÉMONSTRATION =============================
    Toutes les données ci-dessous sont FICTIVES, générées pour la démonstration du
@@ -197,21 +197,9 @@ const ACTIONPLANS_SEED = [
   {id:"PA-12",titre:"Mettre à jour la fiche correspondant banque X",responsable:"J. Tshisekedi",echeance:"2026-12-05",statut:"Clôturé",avancement:100},
 ];
 
-const USERS_SEED = [
-  {id:"U-01",nom:"Directeur de la Conformité",role:"Admin fonctionnel",modules:"Tous"},
-  {id:"U-02",nom:"J. Tshisekedi",role:"Responsable LBC/FTP",modules:"LBC/FTP"},
-  {id:"U-03",nom:"P. Kalala",role:"Responsable Conformité réglementaire",modules:"Réglementaire"},
-  {id:"U-04",nom:"R. Mukendi",role:"Responsable KYC & Éthique",modules:"KYC & Éthique"},
-  {id:"U-05",nom:"M. Kabeya",role:"Analyste AML",modules:"LBC/FTP (lecture/écriture limitée)"},
-  {id:"U-06",nom:"Administrateur technique",role:"Admin technique",modules:"Paramétrage — sans accès aux dossiers confidentiels"},
-];
-
-const AUDIT_SEED = [
-  {date:"2026-12-14 08:12",utilisateur:"J. Tshisekedi",action:"Clôture alerte AL-1030 avec DOS transmise"},
-  {date:"2026-12-13 17:40",utilisateur:"P. Kalala",action:"Mise à jour registre des obligations — OB-003"},
-  {date:"2026-12-13 11:05",utilisateur:"R. Mukendi",action:"Validation remédiation KYC — agence Gombe"},
-  {date:"2026-12-12 09:30",utilisateur:"Administrateur technique",action:"Ajout utilisateur U-06 (droits paramétrage uniquement)"},
-];
+// USERS_SEED et AUDIT_SEED supprimés le 14/12/2026 : l'onglet Utilisateurs et
+// le Journal d'audit sont désormais connectés aux vraies données (API) — voir
+// UsersAdminTab/AuditTab et app/routers/users.py, app/routers/audit.py.
 
 // Pack réglementaire RDC — BCC/CENAREF (rubrique 65). Compilé le 14/12/2026 à
 // partir de sources PUBLIQUES (GAFI/GABAC, presse économique spécialisée,
@@ -254,6 +242,16 @@ const REGWATCH_SEED = [
 
 const API_BASE = "https://cip-api-production-50e23676.up.railway.app";
 const EDIT_ROLES = ["admin_fonctionnel","responsable_reglementaire","admin_technique"];
+const USER_ADMIN_ROLES = ["admin_fonctionnel","admin_technique"];
+const ROLE_LABELS = {
+  admin_fonctionnel: "Admin fonctionnel",
+  responsable_lbcftp: "Responsable LBC/FTP",
+  responsable_reglementaire: "Responsable Conformité réglementaire",
+  responsable_kyc: "Responsable KYC & Éthique",
+  analyste: "Analyste",
+  auditeur: "Auditeur",
+  admin_technique: "Admin technique",
+};
 
 function getToken(){ try{ return localStorage.getItem("cip_api_token"); }catch(e){ return null; } }
 function setSession(token,user){
@@ -283,6 +281,7 @@ async function apiFetch(path, opts={}){
 }
 
 function canEditRegulatory(user){ return !!user && EDIT_ROLES.includes(user.role); }
+function canManageUsers(user){ return !!user && USER_ADMIN_ROLES.includes(user.role); }
 
 const UserContext = React.createContext(null);
 
@@ -1481,6 +1480,102 @@ function MonEspace(){
 
 /* ============================= PAGE : ADMINISTRATION ============================= */
 
+// Utilisateurs & Journal d'audit : données réelles (API) depuis le 14/12/2026 —
+// voir app/routers/users.py et app/routers/audit.py, cloisonnés par
+// institution côté serveur. L'organigramme reste une représentation
+// descriptive statique (pas de modèle de hiérarchie en base à ce stade).
+
+function UsersAdminTab(){
+  const {user:currentUser} = useContext(UserContext);
+  const [users,setUsers] = useState([]);
+  const [loading,setLoading] = useState(true);
+  const [err,setErr] = useState(null);
+  const [busyId,setBusyId] = useState(null);
+  const canManage = canManageUsers(currentUser);
+
+  function load(){
+    setLoading(true); setErr(null);
+    apiFetch("/users").then(setUsers).catch(e=>setErr(e.message)).finally(()=>setLoading(false));
+  }
+  useEffect(load, []);
+
+  async function toggleActive(u){
+    setBusyId(u.id); setErr(null);
+    try{
+      const updated = await apiFetch(`/users/${u.id}/statut?is_active=${!u.is_active}`, {method:"PATCH"});
+      setUsers(users.map(x=>x.id===u.id?updated:x));
+    }catch(e){ setErr(e.message); } finally{ setBusyId(null); }
+  }
+
+  return <div>
+    {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>Connexion à l'API impossible : {err}</div>}
+    <Toolbar><button className="btn-outline" onClick={load}>Rafraîchir</button></Toolbar>
+    <div className="card">
+      {loading && <div className="empty">Chargement des utilisateurs…</div>}
+      {!loading && !err && <table>
+        <thead><tr><th>Utilisateur</th><th>E-mail</th><th>Rôle</th><th>Statut</th>{canManage && <th></th>}</tr></thead>
+        <tbody>
+          {users.map(u=>(
+            <tr key={u.id}>
+              <td>{u.full_name}</td>
+              <td style={{fontSize:12.5}}>{u.email}</td>
+              <td>{ROLE_LABELS[u.role]||u.role}</td>
+              <td><Badge>{u.is_active?"Actif":"Désactivé"}</Badge></td>
+              {canManage && <td>
+                <button className="btn-outline" style={{fontSize:11.5,padding:"4px 8px"}} disabled={busyId===u.id || u.id===currentUser.id}
+                  onClick={()=>toggleActive(u)}>
+                  {u.is_active?"Désactiver":"Réactiver"}
+                </button>
+              </td>}
+            </tr>
+          ))}
+          {users.length===0 && <tr><td colSpan={canManage?5:4} className="empty">Aucun utilisateur.</td></tr>}
+        </tbody>
+      </table>}
+    </div>
+    {!canManage && <p style={{fontSize:12,color:"var(--muted)",marginTop:10}}>Seul un administrateur fonctionnel ou technique peut activer/désactiver un compte. La création de compte n'est pas encore disponible dans cette interface — se rapprocher de l'administrateur technique.</p>}
+  </div>;
+}
+
+function AuditTab(){
+  const [logs,setLogs] = useState([]);
+  const [users,setUsers] = useState([]);
+  const [loading,setLoading] = useState(true);
+  const [err,setErr] = useState(null);
+
+  function load(){
+    setLoading(true); setErr(null);
+    Promise.all([apiFetch("/audit"), apiFetch("/users").catch(()=>[])])
+      .then(([l,u])=>{ setLogs(l); setUsers(u); })
+      .catch(e=>setErr(e.message))
+      .finally(()=>setLoading(false));
+  }
+  useEffect(load, []);
+
+  const nameFor = (userId)=>{
+    if(!userId) return "Système";
+    const u = users.find(x=>x.id===userId);
+    return u ? u.full_name : `Utilisateur #${userId}`;
+  };
+
+  return <div>
+    {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>Connexion à l'API impossible : {err}</div>}
+    <Toolbar><button className="btn-outline" onClick={load}>Rafraîchir</button></Toolbar>
+    <div className="card">
+      {loading && <div className="empty">Chargement du journal…</div>}
+      {!loading && !err && <table>
+        <thead><tr><th>Horodatage</th><th>Utilisateur</th><th>Action</th><th>Détail</th></tr></thead>
+        <tbody>
+          {logs.map(a=>(
+            <tr key={a.id}><td style={{whiteSpace:"nowrap",fontSize:12}}>{(a.timestamp||"").replace("T"," ").slice(0,19)}</td><td>{nameFor(a.user_id)}</td><td>{a.action}</td><td style={{fontSize:12,color:"var(--muted)"}}>{a.detail}</td></tr>
+          ))}
+          {logs.length===0 && <tr><td colSpan="4" className="empty">Aucune action enregistrée pour le moment.</td></tr>}
+        </tbody>
+      </table>}
+    </div>
+  </div>;
+}
+
 function Administration(){
   const [tab,setTab] = useState("users");
   const tabs = [{id:"users",label:"Utilisateurs & habilitations"},{id:"org",label:"Organisation"},{id:"audit",label:"Journal d'audit"}];
@@ -1488,19 +1583,7 @@ function Administration(){
     <h1 className="page-title">11 — Administration</h1>
     <p className="page-desc">Gestion des utilisateurs, de l'organisation, des règles et de la sécurité de la plateforme.</p>
     <Tabs tabs={tabs} active={tab} onChange={setTab}/>
-    {tab==="users" && <div>
-      <StatusBanner level="dev"/>
-      <div className="card">
-        <table>
-          <thead><tr><th>Utilisateur</th><th>Rôle</th><th>Modules accessibles</th></tr></thead>
-          <tbody>
-            {USERS_SEED.map(u=>(
-              <tr key={u.id}><td>{u.nom}</td><td>{u.role}</td><td>{u.modules}</td></tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>}
+    {tab==="users" && <UsersAdminTab/>}
     {tab==="org" && <div>
       <StatusBanner level="dev"/>
       <div className="card">
@@ -1515,33 +1598,11 @@ function Administration(){
         </div>
       </div>
     </div>}
-    {tab==="audit" && <div>
-      <StatusBanner level="dev"/>
-      <div className="card">
-        <table>
-          <thead><tr><th>Horodatage</th><th>Utilisateur</th><th>Action</th></tr></thead>
-          <tbody>
-            {AUDIT_SEED.map((a,i)=>(
-              <tr key={i}><td>{a.date}</td><td>{a.utilisateur}</td><td>{a.action}</td></tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>}
+    {tab==="audit" && <AuditTab/>}
   </div>;
 }
 
 /* ============================= APP SHELL ============================= */
-
-const ROLE_LABELS = {
-  admin_fonctionnel: "Admin fonctionnel",
-  responsable_lbcftp: "Responsable LBC/FTP",
-  responsable_reglementaire: "Responsable Conformité réglementaire",
-  responsable_kyc: "Responsable KYC & Éthique",
-  analyste: "Analyste",
-  auditeur: "Auditeur",
-  admin_technique: "Admin technique",
-};
 
 function initials(name){
   if(!name) return "?";
