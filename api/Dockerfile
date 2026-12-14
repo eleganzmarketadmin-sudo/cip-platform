@@ -13,4 +13,5 @@ COPY app ./app
 # celle fournie par la plateforme de déploiement.
 
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# $PORT est fourni par Railway/Render ; 8000 par défaut en local/Docker Compose.
+CMD uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}
