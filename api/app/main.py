@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 
 from .config import settings
 from .database import init_db
@@ -49,3 +50,10 @@ def on_startup():
 @app.get("/health", tags=["Santé"])
 def health():
     return {"status": "ok", "product": settings.product_name}
+
+
+@app.get("/", include_in_schema=False)
+def root():
+    # Cette API n'a pas de page d'accueil : on redirige vers la documentation
+    # interactive, qui est le vrai point d'entrée pour explorer ou tester.
+    return RedirectResponse(url="/docs")
