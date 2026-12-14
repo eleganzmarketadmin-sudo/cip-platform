@@ -48,6 +48,21 @@ def on_startup():
 
         seed_run()
 
+    if settings.run_bulk_import_bcc:
+        # Déclenché une fois par la variable d'environnement
+        # CIP_RUN_BULK_IMPORT_BCC=true, pour pousser dans la base réelle le
+        # corpus BCC déjà extrait manuellement le 14/12/2026 (105 PDF sources :
+        # répertoire thématique, fiches par article, tarifs/sanctions,
+        # codification du change 2024) — demande explicite de l'utilisateur :
+        # "Merci de passer à la plateforme pousser tout [...]". Idempotent
+        # (upsert par pack+reference, voir bulk_import_logic.py) : laisser la
+        # variable active ne duplique rien à un redémarrage suivant, mais elle
+        # doit être désactivée une fois l'import confirmé pour ne pas relire
+        # inutilement ~2,5 Mo de JSON à chaque démarrage.
+        from .bulk_import_bcc_loader import run as load_bcc_corpus
+
+        load_bcc_corpus()
+
 
 @app.get("/health", tags=["Santé"])
 def health():

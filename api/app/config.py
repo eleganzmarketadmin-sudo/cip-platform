@@ -45,5 +45,10 @@ class Settings:
     # sans toucher au code source.
     product_name: str = os.getenv("CIP_PRODUCT_NAME", "Compliance Intelligence Platform")
 
+    # Déclenche une fois (au démarrage) l'import du corpus BCC réel déjà extrait
+    # (voir app/bulk_import_bcc_loader.py). À désactiver après confirmation du
+    # bon déroulement de l'import (cf. logs de démarrage).
+    run_bulk_import_bcc: bool = os.getenv("CIP_RUN_BULK_IMPORT_BCC", "false").lower() == "true"
+
 
 settings = Settings()
