@@ -232,41 +232,98 @@ const REGWATCH_SEED = [
   {date:"2021-04",source:"GAFI/GABAC",titre:"Rapport d'évaluation mutuelle RDC — RDC en liste grise depuis le 21/10/2022",impact:"Suivi des recommandations du GAFI à intégrer au plan de contrôle",lien:"https://www.fatf-gafi.org/en/countries/detail/Democratic-Republic-of-Congo.html",verifie:false},
 ];
 
-// Pack réglementaire complet RDC — reflète app/seed.py (backend), 2e passe de
-// recherche du 14/12/2026. niveauConfiance : "multi_sources" (confirmé par ≥2
-// sources indépendantes) | "source_unique" | "non_confirme" (texte cité dans
-// une version antérieure de ce travail mais non retrouvé — à transmettre).
-const REGPACK_SEED = [
-  {reference:"Loi n°04/016",titre:"Loi du 19 juillet 2004 — LBC/FT (historique)",type:"loi",statut:"abrogé",thematique:"LBC/FTP",niveauConfiance:"source_unique",resume:"Premier cadre légal congolais de LBC/FT, très largement remplacé par la loi n°22/068 de 2022.",lien:"https://www.droitcongolais.info/EN/files/322.07.04-Loi-du-19-juillet-2004_Blanchimet-des-capitaux.pdf"},
-  {reference:"Loi n°22/068",titre:"Loi du 27 décembre 2022 — LBC/FTP et prolifération",type:"loi",statut:"en_vigueur",thematique:"LBC/FTP",niveauConfiance:"multi_sources",resume:"Texte-cadre actuel : structures de lutte, enquêtes et poursuites, coopération internationale (art. 20 : évaluation nationale des risques ; art. 101 : coopération CENAREF).",lien:"https://www.financialafrik.com/2023/10/04/tribune-la-nouvelle-dynamique-de-lutte-contre-la-criminalite-financiere-en-rdc/"},
-  {reference:"Loi n°22/069",titre:"Loi du 27 décembre 2022 — activité et contrôle des établissements de crédit",type:"loi",statut:"en_vigueur",thematique:"prudentiel",niveauConfiance:"multi_sources",resume:"Remplace la loi n°003/2002 sur l'agrément, l'activité et le contrôle des établissements de crédit.",lien:"https://doaj.org/article/786d0826f253416685ab63e19935f26a"},
-  {reference:"Loi n°25/61 (Loi Katuala)",titre:"Loi du 30 décembre 2025 — réforme du cadre prudentiel bancaire",type:"loi",statut:"en_vigueur",thematique:"prudentiel",niveauConfiance:"source_unique",resume:"Assouplit les exigences d'actionnariat (suppression du quota de 15 %) pour faciliter les IDE dans le secteur bancaire.",lien:"https://fr.allafrica.com/stories/202602050527.html"},
-  {reference:"Décret n°08/20",titre:"Décret du 24 septembre 2008 — organisation CENAREF",type:"décret",statut:"en_vigueur",thematique:"CENAREF",niveauConfiance:"multi_sources",resume:"Institue la CENAREF (personnalité juridique, tutelle du ministre des Finances). Date confirmée par recoupement — une ambiguïté antérieure (07/07/2008) est levée.",lien:"https://www.memoireonline.com/10/19/11076/m_De-prevention--la-detection-et-repression-des-actes-constitutifs-de-blanchiment-de-capitaux-en19.html"},
-  {reference:"Instruction BCC n°15",titre:"Normes LBC/FTP aux établissements de crédit (modif. n°3, sept. 2023)",type:"instruction_bcc",statut:"en_vigueur",thematique:"LBC/FTP",niveauConfiance:"multi_sources",resume:"Impose un questionnaire annuel de conformité LBC/FT : cartographie des risques, filtrage des sanctions, reporting statistique mensuel.",lien:"https://regalert.today/document/8dacb7c4-0463-4747-93f7-05a4ddab9fab"},
-  {reference:"Instruction BCC n°15 bis",titre:"Dérogation au seuil USD 10 000 espèces/au porteur (modif. n°4)",type:"instruction_bcc",statut:"en_vigueur",thematique:"LBC/FTP",niveauConfiance:"multi_sources",resume:"Encadre les dérogations au seuil, avec diligence renforcée et déclaration CENAREF.",lien:"https://regalert.today/document/65b4284f-58da-45f2-88dc-cd7107242306/text"},
-  {reference:"Instruction administrative BCC n°007",titre:"Activité de change manuel",type:"instruction_bcc",statut:"en_vigueur",thematique:"change",niveauConfiance:"source_unique",resume:"Encadre les bureaux de change manuel.",lien:"https://acp.cd/economie/matadi-lancement-de-la-campagne-de-vulgarisation-sur-le-blanchiment-des-capitaux/"},
-  {reference:"Instruction BCC n°18",titre:"Conditions d'agrément des établissements de crédit",type:"instruction_bcc",statut:"en_vigueur",thematique:"prudentiel",niveauConfiance:"source_unique",resume:"Fixe les conditions d'agrément et de gouvernance des établissements de crédit.",lien:"https://regalert.today/document/f2b585ee-a710-4e5c-89e1-f9cedf63336b/text"},
-  {reference:"Instruction BCC n°53",titre:"Agrément des sociétés de financement",type:"instruction_bcc",statut:"en_vigueur",thematique:"prudentiel",niveauConfiance:"source_unique",resume:"Conditions d'agrément et de gouvernance des sociétés de financement (hors établissements de crédit).",lien:"https://regalert.today/document/5b2da814-7f47-40f5-9de5-ebbe4672c7e5"},
-  {reference:"Instruction BCC n°61",titre:"Bureaux d'information sur le crédit",type:"instruction_bcc",statut:"en_vigueur",thematique:"prudentiel",niveauConfiance:"source_unique",resume:"Encadre l'agrément des bureaux d'information sur le crédit (centrales de risques privées).",lien:"https://regalert.today/topics/aml/CD"},
-  {reference:"Instruction BCC n°62",titre:"Transport physique de fonds et valeurs",type:"instruction_bcc",statut:"en_vigueur",thematique:"supervision",niveauConfiance:"multi_sources",resume:"Encadre le transport physique de fonds et valeurs — surveillance des flux de cash à risque.",lien:"https://regalert.today/topics/disclosure/CD"},
-  {reference:"Arrêté n°015/CAB/MIN/FINANCES/2021",titre:"Comité de coordination de la réponse nationale LBC/FTP",type:"arrêté",statut:"en_vigueur",thematique:"LBC/FTP",niveauConfiance:"source_unique",resume:"Seule base identifiée à ce jour pour l'autorité de coordination visée à l'art. 20 al. 2 de la loi n°22/068 — un rapport GABAC note qu'aucun texte d'application plus récent n'a été produit.",lien:"https://fatf-gafi.org/content/dam/fatf-gafi/fsrb-fur/GABAC-2eme-RAP-RDC.pdf.coredownload.pdf"},
-  {reference:"Stratégie Nationale LBC/FTP 2024-2026",titre:"Stratégie Nationale et Master Plan 2024-2026",type:"stratégie_nationale",statut:"en_vigueur",thematique:"LBC/FTP",niveauConfiance:"source_unique",resume:"Approuvée par lettre n°Réf.2839 CAB/MIN/FINANCES/BG/MMC/2023 du 27/12/2023 ; mise en œuvre via le COLUB.",lien:"https://www.fatf-gafi.org/content/dam/fatf-gafi/fsrb-fur/drc-fur-2024.pdf.coredownload.inline.pdf"},
-  {reference:"Réforme BCC — interdiction cash devises",titre:"Interdiction des paiements cash en devises (09/04/2027)",type:"instruction_bcc",statut:"à_venir",thematique:"change",niveauConfiance:"multi_sources",resume:"Résolution du Comité de Politique Monétaire (gouverneur André Wameso) : paiements cash en devises interdits dès le 9/04/2027, détention privée de devises non affectée.",lien:"https://www.capmad.com/article/rdc-la-banque-centrale-cale-au-9-avril-2027-linterdiction-des-paiements-cash-en-devises-et-met-les-banques-en-ordre-de-bataille"},
-  {reference:"Loi n°06/014",titre:"Ratification de la Convention des Nations Unies contre la corruption (UNCAC)",type:"loi",statut:"en_vigueur",thematique:"anti-corruption",niveauConfiance:"source_unique",resume:"Base du cadre international anti-corruption applicable en RDC — pertinent pour le KYC des personnes politiquement exposées.",lien:"https://info.anti-corruption.org/wp-content/uploads/2026/02/DRC-High-Level-Statement.pdf"},
-  {reference:"Loi n°16/029",titre:"Ratification de la Convention UA sur la prévention et la lutte contre la corruption",type:"loi",statut:"en_vigueur",thematique:"anti-corruption",niveauConfiance:"source_unique",resume:"Complète le cadre international de référence anti-corruption (UNCAC + convention UA).",lien:"https://info.anti-corruption.org/wp-content/uploads/2026/02/DRC-High-Level-Statement.pdf"},
-  {reference:"Projet de loi anti-corruption (RDC)",titre:"Projet de loi portant lutte contre la corruption — EN COURS D'ADOPTION",type:"loi",statut:"projet_de_loi",thematique:"anti-corruption",niveauConfiance:"multi_sources",resume:"PAS ENCORE EN VIGUEUR : adopté en Conseil des ministres le 26/06/2026, déclaré recevable par l'Assemblée Nationale le 28/09/2026. Porté par le ministère de la Justice et l'APLC. À re-vérifier périodiquement.",lien:"https://actualite.cd/2026/09/29/lassemblee-nationale-declare-recevable-le-projet-de-loi-portant-lutte-contre-la"},
-  {reference:"GABAC/GAFI — Évaluation mutuelle RDC",titre:"Rapport d'évaluation mutuelle (avril 2021) et suivis (2024)",type:"évaluation_internationale",statut:"suivi_international",thematique:"LBC/FTP",niveauConfiance:"multi_sources",resume:"RDC en liste grise GAFI depuis le 21/10/2022 ; progrès notés mais lacunes persistantes (ex. absence de texte d'application pour l'art. 20 al. 2).",lien:"https://www.fatf-gafi.org/en/countries/detail/Democratic-Republic-of-Congo.html"},
-  {reference:"CENAREF — Admission au Groupe Egmont",titre:"Admission officielle au Groupe Egmont (08/07/2026)",type:"évaluation_internationale",statut:"en_vigueur",thematique:"CENAREF",niveauConfiance:"multi_sources",resume:"Permet l'échange sécurisé de renseignements financiers avec 170+ cellules homologues.",lien:"https://www.capmad.com/article/la-cenaref-de-rdc-admise-au-groupe-egmont-pour-intensifier-la-lutte-contre-les-flux-financiers-illicites"},
-];
-// Texte cité dans une version antérieure de ce travail ("Arrêté ministériel
-// n°137/CAB/ME/MIN/JGS/2024 du 7 février 2024") et retiré du pack ci-dessus
-// car NON RETROUVÉ lors de cette 2e passe de recherche — la seule "Arrêté
-// n°137" identifiable dans les recueils de législation congolaise concerne les
-// allocations familiales (2018), sujet sans rapport. Référence probablement
-// erronée : à transmettre manuellement si ce texte existe réellement.
-const TEXTES_NON_CONFIRMES = [
-  {reference:"« Arrêté ministériel n°137/CAB/ME/MIN/JGS/2024 »",note:"Retiré du pack — non retrouvé lors de la 2e passe de recherche (14/12/2026). Remplacé provisoirement par l'Arrêté n°015/CAB/MIN/FINANCES/2021, confirmé celui-là. Si ce texte de 2024 existe réellement, merci de le transmettre (PDF ou référence Journal Officiel exacte)."},
-];
+// Le pack réglementaire RDC complet (démo + corpus BCC réel) n'est plus
+// codé en dur ici depuis le 14/12/2026 : l'onglet "Pack réglementaire" de
+// Reglementaire() charge désormais ces données en direct depuis le vrai
+// backend (GET /regulatory-pack, GET /regulatory-articles — voir
+// RegulatoryPackTab ci-dessous), avec correction/édition possible par les
+// rôles habilités. Les anciennes constantes REGPACK_SEED/TEXTES_NON_CONFIRMES
+// (compilation figée de 15 textes de démonstration) ont été retirées : elles
+// restent consultables dans l'historique git si besoin de comparaison.
+
+/* ============================= INTÉGRATION API BACKEND RÉELLE =============================
+   Module "Conformité réglementaire" (onglet "Pack réglementaire") connecté au
+   vrai backend FastAPI/Postgres (app/routers/regulatory_pack.py,
+   app/routers/articles.py) — demande explicite du 14/12/2026 : pousser le
+   corpus BCC réel dans la plateforme avec une interface éditable par les
+   équipes, en conservant la logique de conception (rôles, cloisonnement par
+   institution, mêmes composants visuels) déjà en place pour le reste de CIP.
+   Le reste de l'application (LBC/FTP, KYC, etc.) reste volontairement sur ses
+   données de démonstration (rubrique 53) tant que ces modules ne sont pas
+   eux-mêmes raccordés à un backend réel. */
+
+const API_BASE = "https://cip-api-production-50e23676.up.railway.app";
+const EDIT_ROLES = ["admin_fonctionnel","responsable_reglementaire","admin_technique"];
+
+function getToken(){ try{ return localStorage.getItem("cip_api_token"); }catch(e){ return null; } }
+function setSession(token,user){
+  try{ localStorage.setItem("cip_api_token", token); localStorage.setItem("cip_api_user", JSON.stringify(user)); }catch(e){}
+}
+function getStoredUser(){
+  try{ const s = localStorage.getItem("cip_api_user"); return s? JSON.parse(s): null; }catch(e){ return null; }
+}
+function clearSession(){ try{ localStorage.removeItem("cip_api_token"); localStorage.removeItem("cip_api_user"); }catch(e){} }
+
+async function apiFetch(path, opts={}){
+  const token = getToken();
+  const headers = Object.assign({}, opts.headers||{});
+  if(token) headers["Authorization"] = "Bearer "+token;
+  if(opts.body && !(opts.body instanceof FormData) && !headers["Content-Type"]){
+    headers["Content-Type"] = "application/json";
+  }
+  const res = await fetch(API_BASE+path, Object.assign({}, opts, {headers}));
+  if(res.status===401){ clearSession(); window.location.reload(); throw new Error("Session expirée"); }
+  if(!res.ok){
+    let detail = res.statusText;
+    try{ const j = await res.json(); detail = j.detail || detail; }catch(e){}
+    throw new Error(detail);
+  }
+  if(res.status===204) return null;
+  return res.json();
+}
+
+function canEditRegulatory(user){ return !!user && EDIT_ROLES.includes(user.role); }
+
+const UserContext = React.createContext(null);
+
+function Login({onSuccess}){
+  const [email,setEmail] = useState("directeur.conformite@demo-cip.cd");
+  const [password,setPassword] = useState("");
+  const [err,setErr] = useState(null);
+  const [busy,setBusy] = useState(false);
+
+  async function submit(e){
+    e.preventDefault();
+    setErr(null); setBusy(true);
+    try{
+      const tok = await apiFetch("/auth/login", {method:"POST", body: JSON.stringify({email,password})});
+      setSession(tok.access_token, null);
+      const user = await apiFetch("/auth/me");
+      setSession(tok.access_token, user);
+      onSuccess(user);
+    }catch(e){
+      setErr(e.message || "Connexion impossible");
+    }finally{ setBusy(false); }
+  }
+
+  return <div style={{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",background:"var(--navy)"}}>
+    <form onSubmit={submit} className="card" style={{width:360,padding:"32px 28px"}}>
+      <div style={{textAlign:"center",marginBottom:22}}>
+        <div style={{fontSize:22,fontWeight:700,color:"var(--navy)"}}>CIP</div>
+        <div style={{fontSize:11,color:"var(--muted)",textTransform:"uppercase",letterSpacing:.6}}>Compliance Intelligence Platform</div>
+      </div>
+      {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:12}}>{err}</div>}
+      <div className="field"><label>Email professionnel</label>
+        <input type="text" value={email} onChange={e=>setEmail(e.target.value)} required/>
+      </div>
+      <div className="field"><label>Mot de passe</label>
+        <input type="password" value={password} onChange={e=>setPassword(e.target.value)} required/>
+      </div>
+      <button className="btn" type="submit" disabled={busy} style={{width:"100%",marginTop:6}}>{busy? "Connexion…" : "Se connecter"}</button>
+      <div style={{fontSize:11,color:"var(--muted)",marginTop:14,textAlign:"center"}}>Accès réservé aux comptes de l'institution — contacter l'administrateur fonctionnel pour un accès.</div>
+    </form>
+  </div>;
+}
 
 /* ============================= UTILITAIRES UI ============================= */
 
@@ -534,6 +591,313 @@ function LbcFtp(){
   </div>;
 }
 
+/* ============================= PACK RÉGLEMENTAIRE — DONNÉES RÉELLES (API) ============================= */
+
+const PACK_BCC_REEL = "CIP-REGPACK-CD-BCC-PRIMAIRE-1.0";
+
+function QualiteBadge({q}){
+  if(q==="echec_extraction") return <span className="badge b-red">Échec extraction</span>;
+  if(q==="ocr_faible") return <span className="badge b-amber">OCR faible</span>;
+  return <span className="badge b-green">OK</span>;
+}
+
+function PackOrigineBadge({pack}){
+  return pack===PACK_BCC_REEL
+    ? <span className="badge b-navy">Corpus réel (105 PDF)</span>
+    : <span className="badge b-gray">Pack démo (sources publiques)</span>;
+}
+
+function ArticleEditForm({article,onSave,onCancel}){
+  const [form,setForm] = useState({
+    titre_section: article.titre_section||"",
+    contenu: article.contenu||"",
+    sanction_detectee: article.sanction_detectee,
+    montant_sanction: article.montant_sanction||"",
+    entite_responsable: article.entite_responsable||"",
+    direction_responsable: article.direction_responsable||"",
+    statut_conformite: article.statut_conformite||"à évaluer",
+  });
+  const [busy,setBusy] = useState(false);
+  const [err,setErr] = useState(null);
+
+  async function save(){
+    setBusy(true); setErr(null);
+    try{
+      const updated = await apiFetch("/regulatory-articles/"+article.id, {method:"PATCH", body: JSON.stringify(form)});
+      onSave(updated);
+    }catch(e){ setErr(e.message); }finally{ setBusy(false); }
+  }
+
+  return <div>
+    {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>{err}</div>}
+    <div className="field"><label>Titre / section</label><input type="text" value={form.titre_section} onChange={e=>setForm({...form,titre_section:e.target.value})}/></div>
+    <div className="field"><label>Contenu</label><textarea rows={6} value={form.contenu} onChange={e=>setForm({...form,contenu:e.target.value})}/></div>
+    <div className="field"><label>Statut de conformité</label>
+      <select value={form.statut_conformite} onChange={e=>setForm({...form,statut_conformite:e.target.value})}>
+        <option value="à évaluer">À évaluer</option>
+        <option value="conforme">Conforme</option>
+        <option value="non_conforme">Non conforme</option>
+        <option value="conforme_partiellement">Conforme partiellement</option>
+      </select>
+    </div>
+    <div className="field"><label>Entité responsable</label><input type="text" value={form.entite_responsable} onChange={e=>setForm({...form,entite_responsable:e.target.value})}/></div>
+    <div className="field"><label>Direction responsable</label><input type="text" value={form.direction_responsable} onChange={e=>setForm({...form,direction_responsable:e.target.value})}/></div>
+    <div className="field" style={{flexDirection:"row",alignItems:"center",gap:8}}>
+      <input type="checkbox" checked={form.sanction_detectee} onChange={e=>setForm({...form,sanction_detectee:e.target.checked})}/>
+      <label style={{margin:0}}>Sanction/amende détectée dans le texte</label>
+    </div>
+    {form.sanction_detectee && <div className="field"><label>Montant de la sanction (si chiffré)</label><input type="text" value={form.montant_sanction} onChange={e=>setForm({...form,montant_sanction:e.target.value})}/></div>}
+    <div style={{display:"flex",gap:8,marginTop:6}}>
+      <button className="btn" onClick={save} disabled={busy}>{busy?"Enregistrement…":"Enregistrer"}</button>
+      <button className="btn-outline" onClick={onCancel}>Annuler</button>
+    </div>
+  </div>;
+}
+
+function RegulatoryTextEditForm({text,onSave,onCancel}){
+  const [form,setForm] = useState({
+    titre: text.titre, type_texte: text.type_texte, autorite: text.autorite,
+    date_publication: text.date_publication||"", statut: text.statut,
+    resume: text.resume, thematique: text.thematique,
+    verifie_juridiquement: text.verifie_juridiquement, niveau_confiance: text.niveau_confiance,
+  });
+  const [busy,setBusy] = useState(false);
+  const [err,setErr] = useState(null);
+
+  async function save(){
+    setBusy(true); setErr(null);
+    try{
+      const updated = await apiFetch("/regulatory-pack/"+text.id, {method:"PATCH", body: JSON.stringify(form)});
+      onSave(updated);
+    }catch(e){ setErr(e.message); }finally{ setBusy(false); }
+  }
+
+  return <div style={{background:"#FAFBFD",border:"1px solid var(--border)",borderRadius:8,padding:12,marginTop:10}}>
+    {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>{err}</div>}
+    <div className="field"><label>Titre</label><input type="text" value={form.titre} onChange={e=>setForm({...form,titre:e.target.value})}/></div>
+    <div className="field"><label>Thématique</label><input type="text" value={form.thematique} onChange={e=>setForm({...form,thematique:e.target.value})}/></div>
+    <div className="field"><label>Résumé</label><textarea rows={3} value={form.resume} onChange={e=>setForm({...form,resume:e.target.value})}/></div>
+    <div className="field"><label>Statut</label>
+      <select value={form.statut} onChange={e=>setForm({...form,statut:e.target.value})}>
+        <option value="actif">Actif</option>
+        <option value="à vérifier">À vérifier</option>
+        <option value="abrogé">Abrogé</option>
+      </select>
+    </div>
+    <div className="field"><label>Niveau de confiance</label>
+      <select value={form.niveau_confiance} onChange={e=>setForm({...form,niveau_confiance:e.target.value})}>
+        <option value="source_unique">Source unique</option>
+        <option value="multi_sources">Multi-sources</option>
+        <option value="non_confirme">Non confirmé</option>
+      </select>
+    </div>
+    <div className="field" style={{flexDirection:"row",alignItems:"center",gap:8}}>
+      <input type="checkbox" checked={form.verifie_juridiquement} onChange={e=>setForm({...form,verifie_juridiquement:e.target.checked})}/>
+      <label style={{margin:0}}>Vérifié juridiquement par un juriste sur source primaire</label>
+    </div>
+    <div style={{display:"flex",gap:8,marginTop:6}}>
+      <button className="btn" onClick={save} disabled={busy}>{busy?"Enregistrement…":"Enregistrer"}</button>
+      <button className="btn-outline" onClick={onCancel}>Annuler</button>
+    </div>
+  </div>;
+}
+
+function RegulatoryTextDetail({text,canEdit,onClose,onTextUpdated}){
+  const [articles,setArticles] = useState([]);
+  const [loading,setLoading] = useState(true);
+  const [editingText,setEditingText] = useState(false);
+  const [editingArticle,setEditingArticle] = useState(null);
+  const [expanded,setExpanded] = useState(null);
+  const [current,setCurrent] = useState(text);
+
+  useEffect(()=>{
+    let cancelled = false;
+    setLoading(true);
+    apiFetch("/regulatory-articles?regulatory_text_id="+text.id)
+      .then(d=>{ if(!cancelled) setArticles(d); })
+      .catch(()=>{})
+      .finally(()=>{ if(!cancelled) setLoading(false); });
+    return ()=>{ cancelled = true; };
+  },[text.id]);
+
+  function handleArticleSaved(updated){
+    setArticles(articles.map(a=>a.id===updated.id?updated:a));
+    setEditingArticle(null);
+  }
+  function handleTextSaved(updated){
+    setCurrent(updated);
+    setEditingText(false);
+    onTextUpdated(updated);
+  }
+
+  return <Modal title={current.reference} onClose={onClose}>
+    <div style={{display:"flex",gap:8,marginBottom:10,flexWrap:"wrap"}}>
+      <PackOrigineBadge pack={current.pack}/>
+      <Badge>{current.thematique}</Badge>
+      <QualiteBadge q={current.qualite_extraction}/>
+      {current.verifie_juridiquement ? <span className="badge b-green">Vérifié juridiquement</span> : <span className="badge b-amber">Non vérifié juridiquement</span>}
+      {current.modifie_manuellement && <span className="badge b-navy">Corrigé manuellement</span>}
+    </div>
+    <div style={{fontSize:13,color:"var(--muted)",marginBottom:8}}>{current.titre}</div>
+    <p style={{fontSize:13,lineHeight:1.5}}>{current.resume}</p>
+    {current.doublon_note && <div style={{background:"var(--amber-bg)",color:"#8A6400",fontSize:12.3,padding:"8px 10px",borderRadius:7,marginBottom:10}}>⚠ {current.doublon_note}</div>}
+    <div className="kv"><span className="k">Fichier source</span><span>{current.source_fichier||"—"}</span></div>
+    <div className="kv"><span className="k">Date / version</span><span>{current.date_publication||current.version_document||"—"}</span></div>
+    <div className="kv"><span className="k">Nombre d'articles/sections</span><span>{current.nb_articles}</span></div>
+    {current.lien_source && <div style={{marginTop:8}}><a href={current.lien_source} target="_blank" rel="noopener noreferrer" style={{fontSize:12,color:"var(--orange)",fontWeight:700}}>Voir la source ↗</a></div>}
+
+    {canEdit && !editingText && <button className="btn-outline" style={{marginTop:10}} onClick={()=>setEditingText(true)}>Corriger les métadonnées du texte</button>}
+    {editingText && <RegulatoryTextEditForm text={current} onSave={handleTextSaved} onCancel={()=>setEditingText(false)}/>}
+
+    <div className="section-title" style={{marginTop:16}}>Articles / sections ({articles.length})</div>
+    {loading && <div className="empty">Chargement…</div>}
+    {!loading && articles.length===0 && <div className="empty">Aucun article structuré détecté pour ce texte (voir le résumé ci-dessus).</div>}
+    {!loading && articles.length>0 && <div style={{maxHeight:380,overflowY:"auto"}}>
+      <table>
+        <thead><tr><th>N°</th><th>Titre/section</th><th>Contenu</th><th>Sanction</th><th>Statut</th><th></th></tr></thead>
+        <tbody>
+          {articles.map(a=>(
+            <tr key={a.id} onClick={()=>setExpanded(expanded===a.id?null:a.id)} style={{cursor:"pointer"}}>
+              <td style={{whiteSpace:"nowrap",fontWeight:600}}>{a.numero}</td>
+              <td style={{maxWidth:140,fontSize:11.8,color:"var(--muted)"}}>{a.titre_section||"—"}</td>
+              <td style={{maxWidth:280}}>{expanded===a.id ? a.contenu : (a.contenu.length>140 ? a.contenu.slice(0,140)+"…" : a.contenu)}</td>
+              <td>{a.sanction_detectee ? <span className="badge b-red">Oui</span> : <span className="badge b-gray">Non</span>}</td>
+              <td><Badge>{a.statut_conformite}</Badge></td>
+              <td>{canEdit && <button className="btn-outline" style={{padding:"4px 8px",fontSize:11}} onClick={(e)=>{e.stopPropagation();setEditingArticle(a);}}>Corriger</button>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>}
+    {editingArticle && <Modal title={"Article "+editingArticle.numero} onClose={()=>setEditingArticle(null)}>
+      <ArticleEditForm article={editingArticle} onSave={handleArticleSaved} onCancel={()=>setEditingArticle(null)}/>
+    </Modal>}
+  </Modal>;
+}
+
+function UploadTextModal({onClose,onImported}){
+  const [file,setFile] = useState(null);
+  const [busy,setBusy] = useState(false);
+  const [err,setErr] = useState(null);
+  const [result,setResult] = useState(null);
+
+  async function submit(){
+    if(!file) return;
+    setBusy(true); setErr(null);
+    try{
+      const fd = new FormData();
+      fd.append("fichier", file);
+      const res = await apiFetch("/regulatory-pack/upload", {method:"POST", body: fd});
+      setResult(res);
+      onImported();
+    }catch(e){ setErr(e.message); }finally{ setBusy(false); }
+  }
+
+  return <Modal title="Téléverser un nouveau texte réglementaire (PDF)" onClose={onClose}>
+    {!result && <div>
+      <p style={{fontSize:12.8,color:"var(--muted)"}}>Le pipeline d'extraction automatique (OCR si nécessaire, classification thématique, découpage par article) s'applique dès le téléversement — à vérifier et corriger ensuite si besoin, comme pour tout texte du corpus.</p>
+      {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>{err}</div>}
+      <input type="file" accept="application/pdf" onChange={e=>setFile(e.target.files[0])}/>
+      <div style={{marginTop:14}}>
+        <button className="btn" onClick={submit} disabled={!file||busy}>{busy?"Analyse en cours…":"Téléverser et analyser"}</button>
+      </div>
+    </div>}
+    {result && <div>
+      <div style={{background:"var(--green-bg)",color:"var(--green)",fontSize:13,padding:"10px 12px",borderRadius:8,marginBottom:10}}>✔ Texte importé : {result.nb_articles_detectes} article(s)/section(s) détecté(s).</div>
+      <div className="kv"><span className="k">Référence détectée</span><span>{result.reference}</span></div>
+      <div className="kv"><span className="k">Thématique</span><span>{result.thematique}</span></div>
+      <div className="kv"><span className="k">Qualité d'extraction</span><span><QualiteBadge q={result.qualite_extraction}/></span></div>
+      <div style={{background:"var(--amber-bg)",color:"#8A6400",fontSize:12.3,padding:"8px 10px",borderRadius:7,marginTop:10}}>{result.avertissement}</div>
+      <button className="btn" style={{marginTop:14}} onClick={onClose}>Fermer</button>
+    </div>}
+  </Modal>;
+}
+
+function RegulatoryPackTab(){
+  const user = React.useContext(UserContext);
+  const canEdit = canEditRegulatory(user);
+  const [textes,setTextes] = useState([]);
+  const [loading,setLoading] = useState(true);
+  const [err,setErr] = useState(null);
+  const [q,setQ] = useState("");
+  const [themeFilter,setThemeFilter] = useState("");
+  const [packFilter,setPackFilter] = useState("bcc");
+  const [sel,setSel] = useState(null);
+  const [showUpload,setShowUpload] = useState(false);
+
+  function load(){
+    setLoading(true); setErr(null);
+    apiFetch("/regulatory-pack").then(setTextes).catch(e=>setErr(e.message)).finally(()=>setLoading(false));
+  }
+  useEffect(load, []);
+
+  const themes = useMemo(()=>Array.from(new Set(textes.map(t=>t.thematique))).sort(), [textes]);
+
+  const filtered = textes.filter(t=>{
+    if(packFilter==="bcc" && t.pack!==PACK_BCC_REEL) return false;
+    if(packFilter==="demo" && t.pack===PACK_BCC_REEL) return false;
+    if(themeFilter && t.thematique!==themeFilter) return false;
+    if(q && !((t.reference||"")+(t.titre||"")).toLowerCase().includes(q.toLowerCase())) return false;
+    return true;
+  });
+
+  function handleTextUpdated(updated){
+    setTextes(textes.map(t=>t.id===updated.id?updated:t));
+  }
+
+  const bccCount = textes.filter(t=>t.pack===PACK_BCC_REEL).length;
+  const totalArticles = textes.reduce((s,t)=>s+(t.nb_articles||0),0);
+
+  return <div>
+    <div className="card" style={{marginBottom:12,background:"#FFF7EC",border:"1px solid #F0DBA8"}}>
+      <div style={{fontSize:13,color:"#8A6400"}}>⚠ {bccCount} texte(s) extraits automatiquement des PDF sources de l'institution (OCR + découpage par article) — <b>non vérifiés juridiquement</b> tant que le badge « Vérifié juridiquement » n'a pas été activé par un juriste sur source primaire. Corrigez les thèmes, articles et statuts de conformité au fil de l'eau.</div>
+    </div>
+    <div className="grid grid-4" style={{marginBottom:14}}>
+      <KPI label="Textes réglementaires" value={textes.length} sub={bccCount+" issus du corpus réel"}/>
+      <KPI label="Articles / sections" value={totalArticles}/>
+      <KPI label="Vérifiés juridiquement" value={textes.filter(t=>t.verifie_juridiquement).length} sub={"sur "+textes.length}/>
+      <KPI label="Corrigés manuellement" value={textes.filter(t=>t.modifie_manuellement).length}/>
+    </div>
+    <Toolbar>
+      <SearchBox value={q} onChange={setQ} placeholder="Rechercher une référence, un objet…"/>
+      <select value={themeFilter} onChange={e=>setThemeFilter(e.target.value)}>
+        <option value="">Toutes les thématiques</option>
+        {themes.map(t=> <option key={t} value={t}>{t}</option>)}
+      </select>
+      <select value={packFilter} onChange={e=>setPackFilter(e.target.value)}>
+        <option value="bcc">Corpus réel BCC</option>
+        <option value="demo">Pack démo (sources publiques)</option>
+        <option value="tous">Tous</option>
+      </select>
+      {canEdit && <button className="btn" onClick={()=>setShowUpload(true)}>+ Téléverser un texte</button>}
+      <button className="btn-outline" onClick={load}>Rafraîchir</button>
+    </Toolbar>
+    {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>Connexion à l'API impossible : {err}</div>}
+    <div className="card">
+      {loading && <div className="empty">Chargement du pack réglementaire…</div>}
+      {!loading && !err && <table>
+        <thead><tr><th>Référence</th><th>Objet</th><th>Origine</th><th>Thématique</th><th>Articles</th><th>Confiance</th><th></th></tr></thead>
+        <tbody>
+          {filtered.map(t=>(
+            <tr key={t.id} style={{cursor:"pointer"}} onClick={()=>setSel(t)}>
+              <td style={{fontWeight:700,whiteSpace:"nowrap"}}>{t.reference}</td>
+              <td style={{maxWidth:280}}>{t.titre}</td>
+              <td><PackOrigineBadge pack={t.pack}/></td>
+              <td><Badge>{t.thematique}</Badge></td>
+              <td>{t.nb_articles}</td>
+              <td>{t.niveau_confiance==="multi_sources" ? <span className="badge b-green">Multi-sources</span> : t.niveau_confiance==="non_confirme" ? <span className="badge b-red">Non confirmé</span> : <span className="badge b-amber">Source unique</span>}</td>
+              <td>{t.lien_source && <a href={t.lien_source} target="_blank" rel="noopener noreferrer" onClick={e=>e.stopPropagation()} style={{fontSize:12,color:"var(--orange)",fontWeight:700}}>Source ↗</a>}</td>
+            </tr>
+          ))}
+          {filtered.length===0 && <tr><td colSpan="7" className="empty">Aucun texte ne correspond aux filtres.</td></tr>}
+        </tbody>
+      </table>}
+    </div>
+    {sel && <RegulatoryTextDetail text={sel} canEdit={canEdit} onClose={()=>setSel(null)} onTextUpdated={handleTextUpdated}/>}
+    {showUpload && <UploadTextModal onClose={()=>setShowUpload(false)} onImported={load}/>}
+  </div>;
+}
+
 /* ============================= PAGE : CONFORMITÉ RÉGLEMENTAIRE ============================= */
 
 function Reglementaire(){
@@ -543,7 +907,6 @@ function Reglementaire(){
   const [showNew,setShowNew] = useState(false);
   const [form,setForm] = useState({texte:"",autorite:"BCC",article:"",direction:"Conformité réglementaire",responsable:"",echeance:"",criticite:"Moyenne"});
 
-  const [packSel,setPackSel] = useState(null);
   const tabs = [
     {id:"pack",label:"Pack réglementaire RDC"},
     {id:"veille",label:"Veille réglementaire"},
@@ -567,50 +930,7 @@ function Reglementaire(){
     <p className="page-desc">Transformer les textes et attentes du régulateur en obligations, responsables, échéances et preuves.</p>
     <Tabs tabs={tabs} active={tab} onChange={setTab}/>
 
-    {tab==="pack" && <div>
-      <StatusBanner level="dev"/>
-      <div className="card" style={{marginBottom:12,background:"#FFF7EC",border:"1px solid #F0DBA8"}}>
-        <div style={{fontSize:13,color:"#8A6400"}}>⚠ {REGPACK_SEED.length} textes compilés à partir de <b>sources publiques</b> — aucun n'est <b>vérifié juridiquement</b> sur source primaire (Journal Officiel RDC, bcc.cd, cenaref.cd). Le badge « Confiance » indique seulement si la référence a été recoupée par plusieurs sources indépendantes lors de la recherche, pas une validation juridique.</div>
-      </div>
-      {TEXTES_NON_CONFIRMES.length>0 && <div className="card" style={{marginBottom:12,background:"#FDECEC",border:"1px solid #F0B8B8"}}>
-        <div className="section-title" style={{color:"var(--red)"}}>Texte(s) à transmettre manuellement ({TEXTES_NON_CONFIRMES.length})</div>
-        {TEXTES_NON_CONFIRMES.map((t,i)=>(
-          <div key={i} style={{fontSize:13,marginBottom:6}}><b>{t.reference}</b> — {t.note}</div>
-        ))}
-      </div>}
-      <div className="card">
-        <div className="section-title">Textes du pack (cliquer une ligne pour voir le détail et les obligations liées)</div>
-        <table>
-          <thead><tr><th>Référence</th><th>Objet</th><th>Thématique</th><th>Statut</th><th>Confiance</th><th></th></tr></thead>
-          <tbody>
-            {REGPACK_SEED.map((r,i)=>(
-              <tr key={i} style={{cursor:"pointer"}} onClick={()=>setPackSel(r)}>
-                <td style={{fontWeight:700,whiteSpace:"nowrap"}}>{r.reference}</td>
-                <td style={{maxWidth:280}}>{r.titre}</td>
-                <td><Badge>{r.thematique}</Badge></td>
-                <td>{r.statut==="projet_de_loi" ? <span className="badge b-amber">Projet (pas en vigueur)</span> : r.statut==="à_venir" ? <span className="badge b-amber">À venir</span> : r.statut==="abrogé" ? <span className="badge b-gray">Abrogé</span> : r.statut==="suivi_international" ? <span className="badge b-gray">Suivi intl.</span> : <span className="badge b-green">En vigueur</span>}</td>
-                <td>{r.niveauConfiance==="multi_sources" ? <span className="badge b-green">Multi-sources</span> : r.niveauConfiance==="non_confirme" ? <span className="badge b-red">Non confirmé</span> : <span className="badge b-amber">Source unique</span>}</td>
-                <td>{r.lien && <a href={r.lien} target="_blank" rel="noopener noreferrer" onClick={e=>e.stopPropagation()} style={{fontSize:12,color:"var(--orange)",fontWeight:700}}>Source ↗</a>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {packSel && <Modal title={packSel.reference} onClose={()=>setPackSel(null)}>
-        <div style={{fontSize:13,color:"var(--muted)",marginBottom:8}}>{packSel.titre}</div>
-        <p style={{fontSize:13,lineHeight:1.5}}>{packSel.resume}</p>
-        <div className="section-title" style={{marginTop:14}}>Obligations internes qui en découlent</div>
-        {(()=>{
-          const liees = OBLIGATIONS_SEED.filter(o=>o.texteRef===packSel.reference);
-          return liees.length===0
-            ? <div style={{fontSize:13,color:"var(--muted)"}}>Aucune obligation du registre de démonstration n'est encore rattachée à ce texte.</div>
-            : <table><tbody>{liees.map(o=>(
-                <tr key={o.id}><td>{o.id}</td><td style={{maxWidth:260}}>{o.texte}</td><td><Badge>{o.statut}</Badge></td></tr>
-              ))}</tbody></table>;
-        })()}
-        {packSel.lien && <div style={{marginTop:12}}><a href={packSel.lien} target="_blank" rel="noopener noreferrer" style={{fontSize:12,color:"var(--orange)",fontWeight:700}}>Voir la source ↗</a></div>}
-      </Modal>}
-    </div>}
+    {tab==="pack" && <RegulatoryPackTab/>}
 
     {tab==="veille" && <div>
       <StatusBanner level="partial"/>
@@ -1099,7 +1419,23 @@ function Administration(){
 
 /* ============================= APP SHELL ============================= */
 
-function App(){
+const ROLE_LABELS = {
+  admin_fonctionnel: "Admin fonctionnel",
+  responsable_lbcftp: "Responsable LBC/FTP",
+  responsable_reglementaire: "Responsable Conformité réglementaire",
+  responsable_kyc: "Responsable KYC & Éthique",
+  analyste: "Analyste",
+  auditeur: "Auditeur",
+  admin_technique: "Admin technique",
+};
+
+function initials(name){
+  if(!name) return "?";
+  const parts = name.trim().split(/\s+/);
+  return ((parts[0]?.[0]||"")+(parts[1]?.[0]||"")).toUpperCase() || name.slice(0,2).toUpperCase();
+}
+
+function App({user,onLogout}){
   const [active,setActive] = useState("pilotage");
   const pages = {
     pilotage:<Pilotage/>, lbcftp:<LbcFtp/>, reglementaire:<Reglementaire/>, kyc:<Kyc/>,
@@ -1107,37 +1443,61 @@ function App(){
     rapports:<Rapports/>, espace:<MonEspace/>, admin:<Administration/>,
   };
   const currentLabel = MENUS.find(m=>m.id===active).label;
-  return <div className="app">
-    <div className="sidebar">
-      <div className="brand">
-        <div className="title">CIP</div>
-        <div className="sub">Compliance Intelligence Platform</div>
-      </div>
-      <div className="nav">
-        {MENUS.map(m=>(
-          <div key={m.id} className={"nav-item "+(active===m.id?"active":"")} onClick={()=>setActive(m.id)}>
-            <span className="nav-num">{m.num}</span>{m.label}
-          </div>
-        ))}
-      </div>
-      <div className="sidebar-footer">
-        Banque commerciale — RDC<br/>Prototype fonctionnel · données de démonstration
-      </div>
-    </div>
-    <div className="main">
-      <div className="topbar">
-        <div className="crumb">CIP / <b>{currentLabel}</b></div>
-        <div className="topbar-right">
-          <div className="search-global">🔍<input type="text" placeholder="Recherche globale…"/></div>
-          <div className="avatar">DC</div>
+  return <UserContext.Provider value={user}>
+    <div className="app">
+      <div className="sidebar">
+        <div className="brand">
+          <div className="title">CIP</div>
+          <div className="sub">Compliance Intelligence Platform</div>
+        </div>
+        <div className="nav">
+          {MENUS.map(m=>(
+            <div key={m.id} className={"nav-item "+(active===m.id?"active":"")} onClick={()=>setActive(m.id)}>
+              <span className="nav-num">{m.num}</span>{m.label}
+            </div>
+          ))}
+        </div>
+        <div className="sidebar-footer">
+          Banque commerciale — RDC<br/>
+          {user ? (ROLE_LABELS[user.role]||user.role)+" · pack réglementaire connecté à l'API" : "Prototype fonctionnel · données de démonstration"}
         </div>
       </div>
-      <div className="content">{pages[active]}</div>
+      <div className="main">
+        <div className="topbar">
+          <div className="crumb">CIP / <b>{currentLabel}</b></div>
+          <div className="topbar-right">
+            <div className="search-global">🔍<input type="text" placeholder="Recherche globale…"/></div>
+            <div title={user ? (ROLE_LABELS[user.role]||user.role) : ""} style={{display:"flex",alignItems:"center",gap:8}}>
+              <div className="avatar">{initials(user?.full_name)}</div>
+              <button className="btn-outline" style={{padding:"5px 10px",fontSize:11.5}} onClick={onLogout}>Se déconnecter</button>
+            </div>
+          </div>
+        </div>
+        <div className="content">{pages[active]}</div>
+      </div>
     </div>
-  </div>;
+  </UserContext.Provider>;
 }
 
-ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+function Root(){
+  const [user,setUser] = useState(()=>getToken() ? getStoredUser() : null);
+
+  useEffect(()=>{
+    // Jeton présent mais profil non encore rechargé (ex. après rafraîchissement
+    // de la page) : revalide auprès de /auth/me plutôt que de faire confiance
+    // à la copie locale, qui peut être périmée (rôle changé, compte désactivé).
+    if(getToken() && !user){
+      apiFetch("/auth/me").then(u=>{ setSession(getToken(), u); setUser(u); }).catch(()=>{ clearSession(); });
+    }
+  },[]);
+
+  function handleLogout(){ clearSession(); setUser(null); }
+
+  if(!user) return <Login onSuccess={setUser}/>;
+  return <App user={user} onLogout={handleLogout}/>;
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<Root/>);
 </script>
 </body>
 </html>
