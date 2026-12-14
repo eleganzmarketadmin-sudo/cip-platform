@@ -2,6 +2,14 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
+# poppler-utils (pdftotext/pdftoppm/pdfinfo) + tesseract-ocr (fra) : requis par
+# app/ingestion.py pour extraire automatiquement le texte de chaque nouveau
+# texte réglementaire téléversé (PDF numérique OU scanné), selon la méthode
+# validée manuellement le 14/12/2026 sur le corpus BCC (105 PDF).
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    poppler-utils tesseract-ocr tesseract-ocr-fra \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 

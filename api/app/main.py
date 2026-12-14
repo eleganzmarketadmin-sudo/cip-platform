@@ -4,7 +4,7 @@ from fastapi.responses import RedirectResponse
 
 from .config import settings
 from .database import init_db
-from .routers import auth, obligations, audit, institutions, regulatory_pack
+from .routers import auth, obligations, audit, institutions, regulatory_pack, articles, bulk_import
 
 app = FastAPI(
     title=f"{settings.product_name} — API",
@@ -32,6 +32,8 @@ app.include_router(obligations.router)
 app.include_router(audit.router)
 app.include_router(institutions.router)
 app.include_router(regulatory_pack.router)
+app.include_router(articles.router)
+app.include_router(bulk_import.router)
 
 
 @app.on_event("startup")

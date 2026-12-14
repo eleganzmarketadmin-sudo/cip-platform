@@ -14,17 +14,33 @@ revue humaine sur source primaire (Journal Officiel, bcc.cd, CENAREF) a
 confirmé la référence — il reste `false` pour toutes les entrées de ce socle
 de démarrage.
 """
+import os
+import tempfile
+from datetime import datetime
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlmodel import Session, select
 
+from .. import ingestion
 from ..database import get_session
-from ..deps import get_current_user
-from ..models import Obligation, RegulatoryText, User
-from ..schemas import RegulatoryTextDependencies, RegulatoryTextOut
+from ..deps import get_current_user, require_role
+from ..models import AuditLog, Obligation, RegulatoryArticle, RegulatoryText, User
+from ..schemas import (
+    IngestionSummary,
+    RegulatoryTextCreate,
+    RegulatoryTextDependencies,
+    RegulatoryTextOut,
+    RegulatoryTextUpdate,
+)
 
 router = APIRouter(prefix="/regulatory-pack", tags=["Conformité réglementaire — Pack réglementaire RDC"])
+
+EDIT_ROLES = ("admin_fonctionnel", "responsable_reglementaire", "admin_technique")
+
+
+def _log(session: Session, user: User, action: str, detail: str) -> None:
+    session.add(AuditLog(institution_id=user.institution_id, user_id=user.id, action=action, detail=detail))
 
 
 @router.get("", response_model=List[RegulatoryTextOut])
@@ -103,3 +119,141 @@ def get_regulatory_text_dependencies(
     # construction manuelle de ce schéma depuis des objets ORM échoue (Pydantic
     # exige un dict ou une instance du schéma, pas un objet SQLModel).
     return {"texte": text, "obligations": obligations}
+
+
+# ---------------------------------------------------------------------------
+# Édition manuelle (demande du 14/12/2026 : "donner la possibilité même plus
+# tard de modifier et corriger les contenus") — réservée aux rôles porteurs de
+# la conformité réglementaire, jamais ouverte à tout utilisateur authentifié
+# comme le sont les routes de lecture ci-dessus.
+# ---------------------------------------------------------------------------
+
+@router.post("", response_model=RegulatoryTextOut, status_code=201)
+def create_regulatory_text(
+    payload: RegulatoryTextCreate,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(require_role(*EDIT_ROLES)),
+):
+    text = RegulatoryText(
+        **payload.model_dump(),
+        statut="actif",
+        verifie_juridiquement=False,
+        niveau_confiance="source_unique",
+        texte_integral_disponible=False,
+        modifie_manuellement=True,
+    )
+    session.add(text)
+    _log(session, current_user, "regulatory_text.create", f"Création manuelle {text.reference}")
+    session.commit()
+    session.refresh(text)
+    return text
+
+
+@router.patch("/{text_id}", response_model=RegulatoryTextOut)
+def update_regulatory_text(
+    text_id: int,
+    payload: RegulatoryTextUpdate,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(require_role(*EDIT_ROLES)),
+):
+    text = session.get(RegulatoryText, text_id)
+    if not text:
+        raise HTTPException(status_code=404, detail="Texte réglementaire introuvable")
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(text, field, value)
+    text.modifie_manuellement = True
+    text.updated_at = datetime.utcnow()
+    session.add(text)
+    _log(session, current_user, "regulatory_text.update", f"Correction {text.reference} (id={text.id})")
+    session.commit()
+    session.refresh(text)
+    return text
+
+
+# ---------------------------------------------------------------------------
+# Ingestion automatique d'un nouveau texte (demande du 14/12/2026, point 2) :
+# "c'est ce que la plateforme devra faire après téléversement de chaque
+# nouveau texte, instruction etc." — reprend exactement la méthode appliquée
+# manuellement (voir app/ingestion.py) : extraction → classification
+# thématique → découpage par article. AUCUNE donnée n'est inventée : un échec
+# d'extraction, une thématique non reconnue ou une absence de structure en
+# articles est renvoyé tel quel (voir IngestionSummary), jamais masqué.
+# ---------------------------------------------------------------------------
+
+@router.post("/upload", response_model=IngestionSummary, status_code=201)
+async def upload_regulatory_text(
+    fichier: UploadFile = File(...),
+    session: Session = Depends(get_session),
+    current_user: User = Depends(require_role(*EDIT_ROLES)),
+):
+    if not fichier.filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="Seuls les fichiers PDF sont pris en charge par le pipeline d'ingestion")
+
+    with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
+        tmp.write(await fichier.read())
+        tmp_path = tmp.name
+    try:
+        result = ingestion.run_ingestion_pipeline(tmp_path, fichier.filename)
+    finally:
+        os.unlink(tmp_path)
+
+    text = RegulatoryText(
+        pack="CIP-REGPACK-CD-BCC-PRIMAIRE-1.0",
+        reference=result.reference,
+        titre=result.titre or fichier.filename,
+        type_texte="Instruction",
+        autorite="BCC",
+        date_publication=result.date_publication,
+        statut="actif" if result.qualite_extraction != "echec_extraction" else "à vérifier",
+        resume=(
+            f"Texte téléversé le {datetime.utcnow().date().isoformat()} — extraction automatique, "
+            "non vérifiée juridiquement."
+        ),
+        thematique=result.thematique,
+        verifie_juridiquement=False,
+        niveau_confiance="source_unique",
+        texte_integral_disponible=bool(result.texte_integral),
+        source_fichier=fichier.filename,
+        qualite_extraction=result.qualite_extraction,
+        nb_articles=len(result.articles),
+    )
+    session.add(text)
+    session.flush()  # pour obtenir text.id avant de créer les articles liés
+
+    if result.articles:
+        for i, art in enumerate(result.articles):
+            session.add(RegulatoryArticle(
+                regulatory_text_id=text.id,
+                kind="article",
+                numero=art["numero"],
+                titre_section=art.get("titre_section"),
+                contenu=art["contenu"],
+                sanction_detectee=art.get("sanction_detectee", False),
+                ordre=i,
+            ))
+    elif result.texte_integral:
+        session.add(RegulatoryArticle(
+            regulatory_text_id=text.id,
+            kind="texte_integral",
+            numero="Texte intégral",
+            contenu=result.texte_integral[:30000],
+            ordre=0,
+        ))
+
+    _log(
+        session, current_user, "regulatory_text.upload",
+        f"Téléversement {fichier.filename} → {text.reference} "
+        f"({len(result.articles)} article(s), qualité={result.qualite_extraction})",
+    )
+    session.commit()
+    session.refresh(text)
+
+    return IngestionSummary(
+        regulatory_text_id=text.id,
+        reference=text.reference,
+        titre=text.titre,
+        thematique=text.thematique,
+        qualite_extraction=text.qualite_extraction,
+        nb_articles_detectes=len(result.articles),
+        texte_integral=bool(result.texte_integral) and not result.articles,
+    )

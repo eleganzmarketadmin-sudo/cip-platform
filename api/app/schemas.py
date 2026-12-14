@@ -84,6 +84,14 @@ class RegulatoryTextOut(BaseModel):
     verifie_juridiquement: bool
     niveau_confiance: str
     texte_integral_disponible: bool
+    source_fichier: Optional[str] = None
+    version_document: Optional[str] = None
+    qualite_extraction: str = "ok"
+    nb_articles: int = 0
+    doublon_note: Optional[str] = None
+    modifie_manuellement: bool = False
+    created_at: datetime
+    updated_at: Optional[datetime] = None
 
 
 class RegulatoryTextDependencies(BaseModel):
@@ -92,3 +100,101 @@ class RegulatoryTextDependencies(BaseModel):
 
     texte: RegulatoryTextOut
     obligations: list  # list[ObligationOut], déclaré en list souple pour éviter un cycle d'import
+
+
+class RegulatoryTextCreate(BaseModel):
+    """Création manuelle d'un texte réglementaire (hors pipeline d'ingestion
+    automatique — ex. saisie d'un texte transmis en dehors d'un PDF)."""
+
+    pack: str = "CIP-REGPACK-CD-BCC-PRIMAIRE-1.0"
+    reference: str
+    titre: str
+    type_texte: str = "Instruction"
+    autorite: str = "BCC"
+    date_publication: Optional[str] = None
+    resume: str = ""
+    thematique: str = "À classer manuellement"
+    source_fichier: Optional[str] = None
+    version_document: Optional[str] = None
+
+
+class RegulatoryTextUpdate(BaseModel):
+    """Correction manuelle d'un texte par un utilisateur habilité — tous les champs
+    sont optionnels (mise à jour partielle). Marque automatiquement
+    `modifie_manuellement=True` (voir routers/regulatory_pack.py)."""
+
+    reference: Optional[str] = None
+    titre: Optional[str] = None
+    type_texte: Optional[str] = None
+    autorite: Optional[str] = None
+    date_publication: Optional[str] = None
+    statut: Optional[str] = None
+    resume: Optional[str] = None
+    lien_source: Optional[str] = None
+    thematique: Optional[str] = None
+    verifie_juridiquement: Optional[bool] = None
+    niveau_confiance: Optional[str] = None
+    texte_integral_disponible: Optional[bool] = None
+    doublon_note: Optional[str] = None
+
+
+class RegulatoryArticleOut(BaseModel):
+    id: int
+    regulatory_text_id: int
+    kind: str
+    numero: str
+    titre_section: Optional[str]
+    contenu: str
+    sanction_detectee: bool
+    montant_sanction: Optional[str]
+    entite_responsable: Optional[str]
+    direction_responsable: Optional[str]
+    statut_conformite: str
+    ordre: int
+    modifie_manuellement: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class RegulatoryArticleCreate(BaseModel):
+    regulatory_text_id: int
+    kind: str = "article"
+    numero: str
+    titre_section: Optional[str] = None
+    contenu: str
+    sanction_detectee: bool = False
+    montant_sanction: Optional[str] = None
+    ordre: int = 0
+
+
+class RegulatoryArticleUpdate(BaseModel):
+    """Édition d'un article par un utilisateur habilité — c'est le canal prévu
+    pour "modifier et corriger les contenus" (demande explicite du 14/12/2026)."""
+
+    titre_section: Optional[str] = None
+    contenu: Optional[str] = None
+    sanction_detectee: Optional[bool] = None
+    montant_sanction: Optional[str] = None
+    entite_responsable: Optional[str] = None
+    direction_responsable: Optional[str] = None
+    statut_conformite: Optional[str] = None
+    ordre: Optional[int] = None
+
+
+class IngestionSummary(BaseModel):
+    """Résumé renvoyé après le téléversement d'un nouveau texte — montre
+    immédiatement ce que le pipeline a détecté, pour revue humaine (jamais
+    silencieusement considéré comme définitif tant que `verifie_juridiquement`
+    reste False)."""
+
+    regulatory_text_id: int
+    reference: str
+    titre: str
+    thematique: str
+    qualite_extraction: str
+    nb_articles_detectes: int
+    texte_integral: bool
+    avertissement: str = (
+        "Extraction automatique non vérifiée juridiquement. Vérifiez et corrigez "
+        "le thème, les articles et le statut de conformité avant toute décision."
+    )

@@ -138,4 +138,82 @@ class RegulatoryText(SQLModel, table=True):
         default=False,
         description="True si le texte intégral (pas seulement un résumé) a pu être chargé dans la bibliothèque documentaire",
     )
+
+    # --- Ajouts du 14/12/2026 : import du corpus BCC à partir des PDF sources
+    # réels (répertoire thématique + fiches par article + tarifs), fournis par
+    # l'institution elle-même, par opposition au pack "CIP-REGPACK-CD-1.0"
+    # ci-dessus qui est une compilation à partir de sources secondaires
+    # publiques. Champs optionnels pour ne rien casser côté pack existant.
+    source_fichier: Optional[str] = Field(
+        default=None, description="Nom du fichier PDF source tel que reçu de l'institution"
+    )
+    version_document: Optional[str] = Field(
+        default=None, description="Date/version détectée du document (ex. 'pdf signé le 11/09/2021')"
+    )
+    qualite_extraction: str = Field(
+        default="ok",
+        description="ok | ocr_faible | echec_extraction — qualité de l'extraction automatique du texte source",
+    )
+    nb_articles: int = Field(default=0, description="Nombre d'articles/points extraits en base (table regulatoryarticle)")
+    doublon_note: Optional[str] = Field(
+        default=None, description="Si ce texte est un doublon fusionné avec un autre fichier, note explicative"
+    )
+    modifie_manuellement: bool = Field(
+        default=False,
+        description="Passe à True dès qu'un utilisateur de la plateforme corrige ce texte via l'éditeur (traçabilité "
+        "des corrections humaines par rapport à l'extraction automatique d'origine)",
+    )
     created_at: datetime = Field(default_factory=datetime.utcnow)
+    # Optional (et non default_factory) : cette colonne est ajoutée après coup sur une
+    # table (regulatorytext) qui a déjà des lignes en production (le pack des 15 textes
+    # déjà seedé) — voir database._add_missing_columns, qui ne sait pas traduire un
+    # default_factory Python en DEFAULT SQL. Un type NOT NULL sans DEFAULT ferait échouer
+    # l'ALTER TABLE sur les lignes existantes ; Optional=None l'évite proprement.
+    updated_at: Optional[datetime] = Field(default=None)
+
+
+class RegulatoryArticle(SQLModel, table=True):
+    """Découpage article par article (ou section/point pour les textes qui n'ont
+    pas de structure en articles) d'un RegulatoryText — Niveau 2 du prompt
+    initial de l'utilisateur (14/12/2026) : "chaque instruction ou reglement
+    doit quand on y clique se presenter également sous format tableau".
+
+    Tout le monde peut lire ; seuls les rôles habilités (voir deps.require_role)
+    peuvent créer/modifier — c'est la demande explicite de l'utilisateur :
+    "donner la possibilité même plus tard de modifier et corriger les
+    contenus". Chaque modification manuelle est historisée dans AuditLog et
+    marque `modifie_manuellement=True`.
+    """
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    regulatory_text_id: int = Field(foreign_key="regulatorytext.id", index=True)
+    kind: str = Field(
+        default="article",
+        description="article | point_numerote | texte_integral | chapitre — nature de la subdivision, "
+        "selon la structure réelle du document source (ne jamais forcer un texte sans articles "
+        "dans un découpage 'article' trompeur — cf. rubrique honnêteté du corpus BCC)",
+    )
+    numero: str = Field(description="Ex. '1', '79 bis', 'Point 3', 'CHAPITRE 2', 'Texte intégral'")
+    titre_section: Optional[str] = Field(default=None, description="Titre/chapitre/section englobant, si détecté")
+    contenu: str = Field(description="Contenu ou obligation — texte extrait, jamais inventé")
+    sanction_detectee: bool = Field(
+        default=False, description="Détection automatique par mots-clés (amende, peine, sanction...)"
+    )
+    montant_sanction: Optional[str] = Field(
+        default=None, description="Montant/taux de la sanction si chiffré explicitement (Niveau 3 — tarifs)"
+    )
+    entite_responsable: Optional[str] = Field(
+        default=None,
+        description="Entité/service responsable — dépend de l'organigramme de l'institution, à renseigner "
+        "manuellement via l'éditeur, jamais déduit automatiquement",
+    )
+    direction_responsable: Optional[str] = Field(default=None, description="Direction responsable — idem, manuel")
+    statut_conformite: str = Field(
+        default="à évaluer",
+        description="à évaluer | conforme | non_conforme | conforme_partiellement — auto-évaluation de "
+        "l'institution, jamais déduite automatiquement",
+    )
+    ordre: int = Field(default=0, description="Ordre d'affichage au sein du texte")
+    modifie_manuellement: bool = Field(default=False)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
