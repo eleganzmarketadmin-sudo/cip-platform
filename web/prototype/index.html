@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CIP — Compliance Intelligence Platform</title>
+<script crossorigin src="https://cdn.jsdelivr.net/npm/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7/babel.min.js"></script>
+<style>
+:root{
+  --navy:#0B2545; --navy2:#13335E; --navy3:#1B4079;
+  --orange:#E8732C; --orange-light:#FBEAE0;
+  --bg:#F4F6F9; --card:#FFFFFF; --border:#E3E8EF;
+  --text:#1A2130; --muted:#64748B;
+  --green:#1E8E5A; --green-bg:#E7F6EE;
+  --amber:#C98A14; --amber-bg:#FDF3E0;
+  --red:#C8372F; --red-bg:#FBEAE9;
+  --radius:10px;
+}
+*{box-sizing:border-box;}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);}
+.app{display:flex;min-height:100vh;}
+.sidebar{width:264px;background:var(--navy);color:#fff;display:flex;flex-direction:column;flex-shrink:0;}
+.brand{padding:22px 20px 14px 20px;border-bottom:1px solid rgba(255,255,255,0.12);}
+.brand .title{font-size:19px;font-weight:700;letter-spacing:.3px;}
+.brand .sub{font-size:10.5px;color:#B9C6DD;margin-top:3px;text-transform:uppercase;letter-spacing:.6px;}
+.nav{flex:1;overflow-y:auto;padding:10px 0;}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 20px;font-size:13px;color:#D7DEEA;cursor:pointer;border-left:3px solid transparent;}
+.nav-item:hover{background:rgba(255,255,255,0.06);}
+.nav-item.active{background:rgba(255,255,255,0.1);border-left-color:var(--orange);color:#fff;font-weight:600;}
+.nav-num{font-size:10px;color:#8396B5;width:16px;flex-shrink:0;}
+.sidebar-footer{padding:14px 20px;border-top:1px solid rgba(255,255,255,0.12);font-size:10.5px;color:#8396B5;line-height:1.5;}
+.main{flex:1;display:flex;flex-direction:column;min-width:0;}
+.topbar{height:58px;background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 24px;flex-shrink:0;}
+.topbar .crumb{font-size:13px;color:var(--muted);}
+.topbar .crumb b{color:var(--text);}
+.topbar-right{display:flex;align-items:center;gap:16px;}
+.content{flex:1;overflow-y:auto;padding:24px 28px;}
+h1.page-title{font-size:21px;margin:0 0 4px 0;color:var(--navy);}
+.page-desc{color:var(--muted);font-size:13.5px;margin:0 0 16px 0;max-width:860px;}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px;}
+.grid{display:grid;gap:16px;}
+.grid-4{grid-template-columns:repeat(4,1fr);}
+.grid-3{grid-template-columns:repeat(3,1fr);}
+.grid-2{grid-template-columns:2fr 1fr;}
+@media(max-width:1100px){.grid-4{grid-template-columns:repeat(2,1fr);}.grid-2{grid-template-columns:1fr;}}
+.kpi-label{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;}
+.kpi-value{font-size:27px;font-weight:700;color:var(--navy);margin-top:6px;}
+.kpi-sub{font-size:11.5px;margin-top:6px;}
+table{width:100%;border-collapse:collapse;font-size:12.8px;}
+th{text-align:left;color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.3px;padding:8px 10px;border-bottom:1px solid var(--border);}
+td{padding:9px 10px;border-bottom:1px solid #EEF1F5;vertical-align:middle;}
+tr:last-child td{border-bottom:none;}
+tbody tr:hover td{background:#FAFBFD;cursor:pointer;}
+.badge{display:inline-block;font-size:10.5px;font-weight:600;padding:3px 9px;border-radius:6px;white-space:nowrap;}
+.b-red{background:var(--red-bg);color:var(--red);}
+.b-amber{background:var(--amber-bg);color:var(--amber);}
+.b-green{background:var(--green-bg);color:var(--green);}
+.b-navy{background:#E7ECF5;color:var(--navy2);}
+.b-gray{background:#EEF1F5;color:var(--muted);}
+.status-banner{display:flex;align-items:center;gap:8px;font-size:11.8px;padding:8px 12px;border-radius:8px;margin-bottom:16px;}
+.status-dev{background:var(--green-bg);color:var(--green);}
+.status-partial{background:var(--amber-bg);color:var(--amber);}
+.status-planned{background:#EEF1F5;color:var(--muted);}
+.btn{background:var(--orange);color:#fff;border:none;padding:8px 16px;border-radius:7px;font-size:12.8px;font-weight:600;cursor:pointer;}
+.btn:hover{background:#D5641F;}
+.btn-outline{background:#fff;border:1px solid var(--border);color:var(--text);padding:7px 14px;border-radius:7px;font-size:12.3px;cursor:pointer;}
+.btn-outline:hover{background:#F6F8FA;}
+input[type=text],input[type=search],input[type=number],input[type=date],select,textarea{border:1px solid var(--border);border-radius:7px;padding:8px 10px;font-size:12.8px;font-family:inherit;background:#fff;}
+.toolbar{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap;}
+.section-title{font-size:13.5px;font-weight:700;color:var(--navy);margin:0 0 12px 0;}
+.two-col{display:grid;grid-template-columns:1.3fr 1fr;gap:16px;align-items:start;}
+@media(max-width:1000px){.two-col{grid-template-columns:1fr;}}
+.confidential{background:var(--navy);color:#fff;padding:10px 14px;border-radius:8px;font-size:11.8px;margin-bottom:16px;display:flex;align-items:center;gap:8px;}
+.chat-wrap{display:flex;flex-direction:column;gap:12px;}
+.chat-bubble{padding:12px 14px;border-radius:10px;font-size:13px;max-width:80%;line-height:1.55;}
+.chat-user{background:var(--navy);color:#fff;align-self:flex-end;}
+.chat-ai{background:#fff;border:1px solid var(--border);align-self:flex-start;}
+.tag-cite{font-size:10.8px;color:var(--orange);display:block;margin-top:7px;}
+.empty{color:var(--muted);font-size:13px;padding:30px;text-align:center;}
+.tab-row{display:flex;gap:6px;margin-bottom:18px;flex-wrap:wrap;border-bottom:1px solid var(--border);}
+.tab-btn{padding:9px 14px;font-size:12.6px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;}
+.tab-btn.active{color:var(--navy);border-bottom-color:var(--orange);}
+.bar-row{display:flex;align-items:center;gap:10px;font-size:12.3px;margin-bottom:11px;}
+.bar-row .label{width:170px;color:var(--muted);flex-shrink:0;}
+.bar-track{flex:1;height:10px;background:#EEF1F5;border-radius:99px;overflow:hidden;}
+.bar-fill{height:100%;border-radius:99px;}
+.heat-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;}
+.heatcell{height:40px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:10.5px;color:#fff;font-weight:600;text-align:center;padding:2px;}
+.modal-overlay{position:fixed;inset:0;background:rgba(11,37,69,0.5);display:flex;align-items:center;justify-content:center;z-index:50;}
+.modal{background:#fff;border-radius:12px;padding:22px 24px;max-width:620px;width:92%;max-height:85vh;overflow-y:auto;}
+.close-x{cursor:pointer;color:var(--muted);font-size:20px;line-height:1;background:none;border:none;}
+.field{margin-bottom:12px;display:flex;flex-direction:column;gap:4px;}
+.field label{font-size:11px;color:var(--muted);font-weight:600;}
+.field input,.field select,.field textarea{width:100%;}
+.search-global{display:flex;align-items:center;gap:8px;background:#F4F6F9;border-radius:8px;padding:6px 12px;width:240px;}
+.search-global input{border:none;background:transparent;font-size:12.8px;width:100%;outline:none;}
+.detail-panel{display:flex;flex-direction:column;gap:10px;}
+.kv{display:flex;justify-content:space-between;font-size:12.6px;padding:6px 0;border-bottom:1px dashed #EEF1F5;}
+.kv .k{color:var(--muted);}
+::-webkit-scrollbar{width:9px;height:9px;}
+::-webkit-scrollbar-thumb{background:#C7D0DD;border-radius:99px;}
+.avatar{width:30px;height:30px;border-radius:99px;background:var(--orange);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;}
+.checklist-item{display:flex;align-items:center;gap:8px;font-size:12.6px;padding:6px 0;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-presets="react,stage-3">
+const {useState,useMemo,useEffect} = React;
+
+/* ============================= DONNÉES DE DÉMONSTRATION =============================
+   Toutes les données ci-dessous sont FICTIVES, générées pour la démonstration du
+   prototype (cf. rubrique 53 du prompt maître : aucune donnée bancaire réelle). */
+
+const MENUS = [
+  {id:"pilotage", num:"01", label:"Centre de pilotage"},
+  {id:"lbcftp", num:"02", label:"LBC/FTP"},
+  {id:"reglementaire", num:"03", label:"Conformité réglementaire"},
+  {id:"kyc", num:"04", label:"KYC & Éthique"},
+  {id:"doc", num:"05", label:"Documentation réglementaire"},
+  {id:"copilot", num:"06", label:"Compliance AI Copilot"},
+  {id:"controles", num:"07", label:"Contrôles & plans d'action"},
+  {id:"academy", num:"08", label:"Compliance Academy"},
+  {id:"rapports", num:"09", label:"Rapports & statistiques"},
+  {id:"espace", num:"10", label:"Mon espace de travail"},
+  {id:"admin", num:"11", label:"Administration"},
+];
+
+const todayISO = () => new Date().toISOString().slice(0,10);
+
+// OB-001 à OB-004 alignées sur le Pack réglementaire RDC réel (mêmes textes
+// que app/seed.py côté backend — voir onglet Veille réglementaire pour la
+// liste complète des 15 textes sourcés). OB-005/006 restent des exemples
+// illustratifs non encore rattachés à une source vérifiée.
+const OBLIGATIONS_SEED = [
+  {id:"OB-001",texte:"Mise en œuvre du questionnaire annuel de conformité LBC/FT (Instruction BCC n°15)",autorite:"BCC",article:"Instruction n°15",datePub:"2023-09-05",dateEntree:"2023-09-05",direction:"LBC/FTP",responsable:"R. Mukendi",frequence:"Annuelle",echeance:"2026-06-01",criticite:"Élevée",statut:"Conforme",preuve:"Questionnaire 2026 transmis à la BCC",sourceLien:"https://regalert.today/document/8dacb7c4-0463-4747-93f7-05a4ddab9fab"},
+  {id:"OB-002",texte:"Respect du seuil de USD 10 000 sur les opérations en espèces ou au porteur",autorite:"BCC",article:"Instruction n°15 bis",datePub:"2023-09-05",dateEntree:"2023-09-05",direction:"LBC/FTP",responsable:"J. Tshisekedi",frequence:"Continue",echeance:"2026-01-15",criticite:"Élevée",statut:"Non conforme",preuve:"—",sourceLien:"https://regalert.today/document/65b4284f-58da-45f2-88dc-cd7107242306/text"},
+  {id:"OB-003",texte:"Mise à jour de l'évaluation nationale des risques BC/FT (art. 20 Loi n°22/068)",autorite:"Assemblée Nationale",article:"Art. 20",datePub:"2022-12-27",dateEntree:"2022-12-27",direction:"Conformité réglementaire",responsable:"P. Kalala",frequence:"Continue",echeance:"2026-01-05",criticite:"Moyenne",statut:"En retard",preuve:"Rapport M-1 soumis",sourceLien:"https://www.financialafrik.com/2023/10/04/tribune-la-nouvelle-dynamique-de-lutte-contre-la-criminalite-financiere-en-rdc/"},
+  {id:"OB-004",texte:"Anticipation de l'interdiction des paiements cash en devises étrangères (échéance 09/04/2027)",autorite:"BCC",article:"Réforme BCC 2027",datePub:"2026-11-25",dateEntree:"2027-04-09",direction:"Conformité réglementaire",responsable:"D. Ilunga",frequence:"Ponctuelle",echeance:"2027-04-09",criticite:"Moyenne",statut:"En analyse",preuve:"—",sourceLien:"https://www.capmad.com/article/rdc-la-banque-centrale-cale-au-9-avril-2027-linterdiction-des-paiements-cash-en-devises-et-met-les-banques-en-ordre-de-bataille"},
+  {id:"OB-005",texte:"Instruction CENAREF — délai de transmission DOS",autorite:"CENAREF",article:"Art. 8",datePub:"2021-05-14",dateEntree:"2021-06-01",direction:"LBC/FTP",responsable:"J. Tshisekedi",frequence:"Continue",echeance:"2026-02-10",criticite:"Élevée",statut:"Conforme",preuve:"SLA interne 48h",sourceLien:null},
+  {id:"OB-006",texte:"Protection des consommateurs — transparence tarifaire",autorite:"BCC",article:"Art. 15",datePub:"2023-09-01",dateEntree:"2024-01-01",direction:"Conformité réglementaire",responsable:"P. Kalala",frequence:"Semestrielle",echeance:"2026-07-01",criticite:"Faible",statut:"Conforme",preuve:"Grille tarifaire publiée",sourceLien:null},
+];
+
+const ALERTS_SEED = [
+  {id:"AL-1042",client:"NEGOCE KIVU SARL",type:"Fractionnement",montant:"18 500",devise:"USD",date:"2026-12-10",risque:"Élevé",statut:"En investigation",analyste:"M. Kabeya"},
+  {id:"AL-1041",client:"Alphonse Mwamba",type:"Réactivation compte dormant",montant:"4 200 000",devise:"CDF",date:"2026-12-09",risque:"Moyen",statut:"Nouvelle",analyste:"—"},
+  {id:"AL-1039",client:"COMPTOIR MINIER LUALABA",type:"Transfert international atypique",montant:"92 000",devise:"USD",date:"2026-12-08",risque:"Élevé",statut:"Escaladée",analyste:"S. Ngoy"},
+  {id:"AL-1035",client:"Brigitte Kalonji",type:"Montant incompatible avec profil",montant:"6 800",devise:"USD",date:"2026-12-05",risque:"Moyen",statut:"Clôturée",analyste:"M. Kabeya"},
+  {id:"AL-1030",client:"TRANS-AFRIQUE LOGISTICS",type:"Zone à risque géographique",montant:"41 300",devise:"USD",date:"2026-12-02",risque:"Élevé",statut:"Clôturée - DOS transmise",analyste:"S. Ngoy"},
+];
+
+const SANCTIONS_SEED = [
+  {id:"SC-501",nom:"Jean-Pierre MBALA",liste:"Liste ONU 1267",score:"92%",statut:"En revue",date:"2026-12-11"},
+  {id:"SC-500",nom:"GLOBAL TRADE HOLDING LTD",liste:"OFAC SDN",score:"78%",statut:"Faux positif confirmé",date:"2026-12-09"},
+  {id:"SC-498",nom:"Patrice LUMUMBA KASONGO",liste:"Liste UE",score:"65%",statut:"Faux positif confirmé",date:"2026-12-04"},
+  {id:"SC-495",nom:"EURASIA MINERALS CORP",liste:"OFAC SDN",score:"88%",statut:"Escaladé",date:"2026-11-29"},
+];
+
+const CENAREF_SEED = [
+  {id:"DOS-089",client:"TRANS-AFRIQUE LOGISTICS",dateDetection:"2026-11-30",dateDOS:"2026-12-02",statut:"Accusé de réception reçu",analyste:"S. Ngoy"},
+  {id:"DOS-088",client:"Confidentiel",dateDetection:"2026-11-18",dateDOS:"2026-11-20",statut:"Transmise",analyste:"J. Tshisekedi"},
+  {id:"DOS-087",client:"Confidentiel",dateDetection:"2026-10-25",dateDOS:"2026-10-27",statut:"Complément demandé",analyste:"S. Ngoy"},
+];
+
+const CLIENTS_SEED = [
+  {id:"CIF-77210",nom:"NEGOCE KIVU SARL",type:"Entreprise",risque:"Élevé",statutKYC:"À jour",ppe:"Non",derniereRevue:"2026-06-12",prochaineRevue:"2026-12-12",agence:"Goma"},
+  {id:"CIF-44310",nom:"Alphonse Mwamba",type:"Particulier",risque:"Moyen",statutKYC:"À jour",ppe:"Non",derniereRevue:"2026-03-01",prochaineRevue:"2027-03-01",agence:"Kinshasa Gombe"},
+  {id:"CIF-91002",nom:"Honorable Didier Kasongo",type:"Particulier",risque:"Élevé",statutKYC:"Expiré",ppe:"Oui — national",derniereRevue:"2025-04-10",prochaineRevue:"2026-04-10",agence:"Kinshasa Gombe"},
+  {id:"CIF-33187",nom:"COMPTOIR MINIER LUALABA",type:"Entreprise",risque:"Élevé",statutKYC:"En revue",ppe:"Non",derniereRevue:"2026-09-01",prochaineRevue:"2026-12-01",agence:"Lubumbashi"},
+  {id:"CIF-50044",nom:"Brigitte Kalonji",type:"Particulier",risque:"Faible",statutKYC:"À jour",ppe:"Non",derniereRevue:"2026-01-15",prochaineRevue:"2028-01-15",agence:"Kinshasa Limete"},
+];
+
+const CONFLICTS_SEED = [
+  {id:"COI-12",collaborateur:"P. Kalala",nature:"Lien familial avec fournisseur",statut:"Mitigée",date:"2026-09-02"},
+  {id:"COI-11",collaborateur:"D. Ilunga",nature:"Mandat externe non rémunéré",statut:"Approuvée",date:"2026-07-18"},
+  {id:"COI-10",collaborateur:"M. Kabeya",nature:"Cadeau reçu > seuil",statut:"En analyse",date:"2026-12-01"},
+];
+
+const TRAININGS_SEED = [
+  {id:"FOR-1",titre:"LBC/FTP — fondamentaux",cible:"Réseau d'agences",couverture:78,echeance:"2026-12-31"},
+  {id:"FOR-2",titre:"KYC & PPE — mise à jour 2026",cible:"Conformité & Opérations",couverture:92,echeance:"2026-11-30"},
+  {id:"FOR-3",titre:"Code d'éthique et conduite",cible:"Tous collaborateurs",couverture:85,echeance:"2026-12-15"},
+  {id:"FOR-4",titre:"Sanctions & gel des avoirs",cible:"Trade Finance",couverture:60,echeance:"2027-01-31"},
+];
+
+const CONTROLS_SEED = [
+  {id:"CTR-21",titre:"Contrôle qualité des DOS transmises",type:"Permanent",dernierResultat:"Satisfaisant",date:"2026-11-15"},
+  {id:"CTR-20",titre:"Revue de l'exhaustivité des KYC agences Kinshasa",type:"Périodique",dernierResultat:"Anomalies mineures",date:"2026-10-30"},
+  {id:"CTR-19",titre:"Test du scénario fractionnement",type:"Permanent",dernierResultat:"Satisfaisant",date:"2026-10-05"},
+];
+
+const ACTIONPLANS_SEED = [
+  {id:"PA-14",titre:"Résorber le retard de reporting change BCC",responsable:"P. Kalala",echeance:"2027-01-10",statut:"En cours",avancement:40},
+  {id:"PA-13",titre:"Remédier aux KYC expirés — agence Gombe",responsable:"R. Mukendi",echeance:"2026-12-20",statut:"En cours",avancement:65},
+  {id:"PA-12",titre:"Mettre à jour la fiche correspondant banque X",responsable:"J. Tshisekedi",echeance:"2026-12-05",statut:"Clôturé",avancement:100},
+];
+
+const USERS_SEED = [
+  {id:"U-01",nom:"Directeur de la Conformité",role:"Admin fonctionnel",modules:"Tous"},
+  {id:"U-02",nom:"J. Tshisekedi",role:"Responsable LBC/FTP",modules:"LBC/FTP"},
+  {id:"U-03",nom:"P. Kalala",role:"Responsable Conformité réglementaire",modules:"Réglementaire"},
+  {id:"U-04",nom:"R. Mukendi",role:"Responsable KYC & Éthique",modules:"KYC & Éthique"},
+  {id:"U-05",nom:"M. Kabeya",role:"Analyste AML",modules:"LBC/FTP (lecture/écriture limitée)"},
+  {id:"U-06",nom:"Administrateur technique",role:"Admin technique",modules:"Paramétrage — sans accès aux dossiers confidentiels"},
+];
+
+const AUDIT_SEED = [
+  {date:"2026-12-14 08:12",utilisateur:"J. Tshisekedi",action:"Clôture alerte AL-1030 avec DOS transmise"},
+  {date:"2026-12-13 17:40",utilisateur:"P. Kalala",action:"Mise à jour registre des obligations — OB-003"},
+  {date:"2026-12-13 11:05",utilisateur:"R. Mukendi",action:"Validation remédiation KYC — agence Gombe"},
+  {date:"2026-12-12 09:30",utilisateur:"Administrateur technique",action:"Ajout utilisateur U-06 (droits paramétrage uniquement)"},
+];
+
+// Pack réglementaire RDC — BCC/CENAREF (rubrique 65). Compilé le 14/12/2026 à
+// partir de sources PUBLIQUES (GAFI/GABAC, presse économique spécialisée,
+// recueils de textes officiels) — voir le backend (app/seed.py) pour la liste
+// complète et les liens. verifie:false sur toutes les entrées : ceci est une
+// aide à la veille, PAS une base juridique certifiée (rubrique 53) — à faire
+// confirmer par un juriste sur source primaire avant tout usage réel.
+const REGWATCH_SEED = [
+  {date:"2027-04-09 (à venir)",source:"BCC",titre:"Interdiction des paiements en espèces en devises étrangères",impact:"Échéance à anticiper — virements, cartes et mobile money restent autorisés",lien:"https://www.capmad.com/article/rdc-la-banque-centrale-cale-au-9-avril-2027-linterdiction-des-paiements-cash-en-devises-et-met-les-banques-en-ordre-de-bataille",verifie:false},
+  {date:"2026-07-08",source:"CENAREF",titre:"Admission de la CENAREF au Groupe Egmont",impact:"Échanges facilités avec 170+ cellules de renseignement financier",lien:"https://www.capmad.com/article/la-cenaref-de-rdc-admise-au-groupe-egmont-pour-intensifier-la-lutte-contre-les-flux-financiers-illicites",verifie:false},
+  {date:"2025-12-30",source:"Assemblée Nationale",titre:"Loi n°25/61 « Loi Katuala » — réforme du cadre prudentiel bancaire",impact:"Assouplissement des exigences d'actionnariat — à répercuter en gouvernance",lien:"https://fr.allafrica.com/stories/202602050527.html",verifie:false},
+  {date:"2025-10-29",source:"BCC",titre:"Instruction n°62 — transport physique de fonds et valeurs",impact:"Vérifier le dispositif de surveillance des flux de cash",lien:"https://regalert.today/topics/disclosure/CD",verifie:false},
+  {date:"2024-02-07",source:"Ministère des Finances",titre:"Arrêté n°137/CAB/ME/MIN/JGS/2024 — organisation des services LBC/FTP",impact:"Coordination des autorités d'enquête et de poursuite",lien:"https://www.fatf-gafi.org/content/dam/fatf-gafi/fsrb-fur/drc-fur-2024.pdf.coredownload.inline.pdf",verifie:false},
+  {date:"2023-12-27",source:"Ministère des Finances",titre:"Stratégie Nationale LBC/FTP et Master Plan 2024-2026",impact:"Référentiel national à aligner avec le dispositif interne",lien:"https://www.fatf-gafi.org/content/dam/fatf-gafi/fsrb-fur/drc-fur-2024.pdf.coredownload.inline.pdf",verifie:false},
+  {date:"2023-09-05",source:"BCC",titre:"Instruction n°15 bis (Modif. n°4) — seuil USD 10 000 espèces/au porteur",impact:"Contrôler les dérogations et la déclaration CENAREF associée",lien:"https://regalert.today/document/65b4284f-58da-45f2-88dc-cd7107242306/text",verifie:false},
+  {date:"2022-12-27",source:"Assemblée Nationale",titre:"Loi n°22/068 — LBC/FTP et prolifération des armes de destruction massive",impact:"Texte-cadre actuellement en vigueur — base du registre des obligations",lien:"https://www.financialafrik.com/2023/10/04/tribune-la-nouvelle-dynamique-de-lutte-contre-la-criminalite-financiere-en-rdc/",verifie:false},
+  {date:"2021-04",source:"GAFI/GABAC",titre:"Rapport d'évaluation mutuelle RDC — RDC en liste grise depuis le 21/10/2022",impact:"Suivi des recommandations du GAFI à intégrer au plan de contrôle",lien:"https://www.fatf-gafi.org/en/countries/detail/Democratic-Republic-of-Congo.html",verifie:false},
+];
+
+/* ============================= UTILITAIRES UI ============================= */
+
+function useLocal(key, seed){
+  const [val,setVal] = useState(()=>{
+    try{ const s = localStorage.getItem(key); return s? JSON.parse(s) : seed; }catch(e){ return seed; }
+  });
+  useEffect(()=>{ try{ localStorage.setItem(key, JSON.stringify(val)); }catch(e){} },[key,val]);
+  return [val,setVal];
+}
+
+function riskBadgeClass(r){
+  if(r==="Élevé"||r==="Non conforme"||r==="En retard") return "b-red";
+  if(r==="Moyen"||r==="En revue"||r==="En investigation"||r==="En analyse"||r==="En cours") return "b-amber";
+  if(r==="Faible"||r==="Conforme"||r==="Clôturée"||r==="Clôturé"||r==="Approuvée") return "b-green";
+  return "b-gray";
+}
+
+function Badge({children}){ return <span className={"badge "+riskBadgeClass(children)}>{children}</span>; }
+
+function StatusBanner({level}){
+  const map = {
+    dev: {cls:"status-dev", icon:"●", text:"Fonction développée et testée avec données de démonstration — prête pour recette métier"},
+    partial: {cls:"status-partial", icon:"◐", text:"Fonction partiellement opérationnelle — nécessite connexion aux systèmes bancaires réels avant mise en production"},
+    planned: {cls:"status-planned", icon:"○", text:"Fonction planifiée — maquette d'intention, développement à venir en phase suivante"},
+  };
+  const m = map[level] || map.planned;
+  return <div className={"status-banner "+m.cls}><span>{m.icon}</span><span>{m.text}</span></div>;
+}
+
+function Toolbar({children}){ return <div className="toolbar">{children}</div>; }
+
+function SearchBox({value,onChange,placeholder}){
+  return <input type="search" placeholder={placeholder||"Rechercher…"} value={value} onChange={e=>onChange(e.target.value)} style={{minWidth:220}}/>;
+}
+
+function Tabs({tabs,active,onChange}){
+  return <div className="tab-row">
+    {tabs.map(t=> <div key={t.id} className={"tab-btn "+(active===t.id?"active":"")} onClick={()=>onChange(t.id)}>{t.label}</div>)}
+  </div>;
+}
+
+function Modal({title,onClose,children}){
+  return <div className="modal-overlay" onClick={onClose}>
+    <div className="modal" onClick={e=>e.stopPropagation()}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+        <h3 style={{margin:0,color:"var(--navy)",fontSize:16}}>{title}</h3>
+        <button className="close-x" onClick={onClose}>×</button>
+      </div>
+      {children}
+    </div>
+  </div>;
+}
+
+function KPI({label,value,sub,subClass}){
+  return <div className="card">
+    <div className="kpi-label">{label}</div>
+    <div className="kpi-value">{value}</div>
+    {sub && <div className={"kpi-sub "+(subClass||"")} style={{color: subClass==="bad"?"var(--red)":subClass==="good"?"var(--green)":"var(--muted)"}}>{sub}</div>}
+  </div>;
+}
+
+/* ============================= PAGE : CENTRE DE PILOTAGE ============================= */
+
+function Pilotage(){
+  const nonConf = OBLIGATIONS_SEED.filter(o=>o.statut!=="Conforme").length;
+  const tauxConf = Math.round((OBLIGATIONS_SEED.filter(o=>o.statut==="Conforme").length/OBLIGATIONS_SEED.length)*100);
+  const alertesOuvertes = ALERTS_SEED.filter(a=>!a.statut.startsWith("Clôtur")).length;
+  const risques = [
+    {label:"Clientèle", level:72},{label:"Produits/canaux", level:45},{label:"Géographique", level:63},
+    {label:"Correspondants", level:38},{label:"Secteur minier", level:80},{label:"Transferts intl.", level:55},
+  ];
+  const heatColor = v => v>=70?"#C8372F": v>=45?"#C98A14":"#1E8E5A";
+  return <div>
+    <h1 className="page-title">01 — Centre de pilotage de la Direction</h1>
+    <p className="page-desc">Vision consolidée du niveau de conformité, des risques et des priorités de la Direction. Les indicateurs sont cliquables vers les dossiers sous-jacents selon les habilitations (démonstration : navigation simplifiée).</p>
+    <StatusBanner level="dev"/>
+    <div className="grid grid-4" style={{marginBottom:16}}>
+      <KPI label="Taux de conformité global" value={tauxConf+"%"} sub={nonConf+" obligation(s) à traiter"} subClass={nonConf>0?"bad":"good"}/>
+      <KPI label="Alertes AML ouvertes" value={alertesOuvertes} sub="dont 2 à risque élevé" subClass="bad"/>
+      <KPI label="Dossiers CENAREF en cours" value={CENAREF_SEED.filter(d=>d.statut!=="Clôturé").length} sub="délai moyen 2 jours" subClass="good"/>
+      <KPI label="KYC expirés" value={CLIENTS_SEED.filter(c=>c.statutKYC==="Expiré").length} sub="plan de remédiation PA-13 en cours" subClass="bad"/>
+    </div>
+    <div className="two-col">
+      <div className="card">
+        <div className="section-title">Cartographie thermique des risques de non-conformité</div>
+        <div className="heat-grid">
+          {risques.map(r=> <div key={r.label} className="heatcell" style={{background:heatColor(r.level)}} title={r.label}>{r.label}</div>)}
+        </div>
+        <div style={{marginTop:16}}>
+          <div className="section-title">Performance par département (Compliance Monitoring Programme)</div>
+          {[
+            {label:"LBC/FTP", v:74, c:"var(--navy2)"},
+            {label:"Conformité réglementaire", v:61, c:"var(--orange)"},
+            {label:"KYC & Éthique", v:83, c:"var(--green)"},
+          ].map(d=>(
+            <div className="bar-row" key={d.label}>
+              <span className="label">{d.label}</span>
+              <div className="bar-track"><div className="bar-fill" style={{width:d.v+"%",background:d.c}}></div></div>
+              <span style={{width:36,textAlign:"right"}}>{d.v}%</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="card">
+        <div className="section-title">Alertes et obligations prioritaires</div>
+        <table>
+          <tbody>
+            {ALERTS_SEED.slice(0,3).map(a=>(
+              <tr key={a.id}><td>{a.id}</td><td>{a.client}</td><td><Badge>{a.risque}</Badge></td></tr>
+            ))}
+          </tbody>
+        </table>
+        <div style={{height:1,background:"var(--border)",margin:"12px 0"}}></div>
+        <table>
+          <tbody>
+            {OBLIGATIONS_SEED.filter(o=>o.statut!=="Conforme").map(o=>(
+              <tr key={o.id}><td>{o.id}</td><td style={{fontSize:11.8}}>{o.texte.slice(0,28)}…</td><td><Badge>{o.statut}</Badge></td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>;
+}
+
+/* ============================= PAGE : LBC/FTP ============================= */
+
+function LbcFtp(){
+  const [tab,setTab] = useState("tm");
+  const [q,setQ] = useState("");
+  const [sel,setSel] = useState(null);
+  const tabs = [
+    {id:"tm",label:"Transaction Monitoring"},
+    {id:"sc",label:"Sanctions Screening"},
+    {id:"cenaref",label:"Dossiers CENAREF"},
+    {id:"risk",label:"Risques LBC/FTP"},
+    {id:"corr",label:"Correspondants bancaires"},
+    {id:"data",label:"Data & Paramétrages"},
+  ];
+  const alerts = ALERTS_SEED.filter(a=> (a.client+a.type).toLowerCase().includes(q.toLowerCase()));
+
+  return <div>
+    <h1 className="page-title">02 — Département LBC/FTP</h1>
+    <p className="page-desc">Détecter, investiguer, escalader et documenter les risques de blanchiment de capitaux, de financement du terrorisme et de prolifération, ainsi que les risques de sanctions.</p>
+    <Tabs tabs={tabs} active={tab} onChange={setTab}/>
+
+    {tab==="tm" && <div>
+      <StatusBanner level="dev"/>
+      <Toolbar>
+        <SearchBox value={q} onChange={setQ} placeholder="Rechercher un client ou un scénario…"/>
+        <select><option>Tous les scénarios</option><option>Fractionnement</option><option>Transferts internationaux</option><option>Comptes dormants</option></select>
+        <button className="btn-outline">Simuler un seuil ▸</button>
+      </Toolbar>
+      <div className="two-col">
+        <div className="card">
+          <table>
+            <thead><tr><th>Alerte</th><th>Client</th><th>Scénario</th><th>Montant</th><th>Risque</th><th>Statut</th></tr></thead>
+            <tbody>
+              {alerts.map(a=>(
+                <tr key={a.id} onClick={()=>setSel(a)}>
+                  <td>{a.id}</td><td>{a.client}</td><td>{a.type}</td>
+                  <td>{a.montant} {a.devise}</td><td><Badge>{a.risque}</Badge></td><td><Badge>{a.statut}</Badge></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="card">
+          <div className="section-title">Détail de l'alerte</div>
+          {!sel && <div className="empty">Sélectionnez une alerte pour afficher l'investigation, la chronologie et les pièces jointes.</div>}
+          {sel && <div className="detail-panel">
+            <div className="kv"><span className="k">Client</span><span>{sel.client}</span></div>
+            <div className="kv"><span className="k">Scénario</span><span>{sel.type}</span></div>
+            <div className="kv"><span className="k">Montant</span><span>{sel.montant} {sel.devise}</span></div>
+            <div className="kv"><span className="k">Niveau de risque</span><span><Badge>{sel.risque}</Badge></span></div>
+            <div className="kv"><span className="k">Analyste assigné</span><span>{sel.analyste}</span></div>
+            <div className="kv"><span className="k">Statut</span><span><Badge>{sel.statut}</Badge></span></div>
+            <div style={{marginTop:10}}>
+              <div className="section-title" style={{fontSize:12.4}}>Chronologie</div>
+              <div style={{fontSize:12,color:"var(--muted)"}}>
+                {sel.date} — Génération automatique par le scénario « {sel.type} »<br/>
+                → Affectation à {sel.analyste!=="—"?sel.analyste:"un analyste disponible"}<br/>
+                → En attente de décision (escalade, DOS ou clôture motivée)
+              </div>
+            </div>
+            <button className="btn" style={{marginTop:10}}>Escalader vers CENAREF</button>
+          </div>}
+        </div>
+      </div>
+    </div>}
+
+    {tab==="sc" && <div>
+      <StatusBanner level="partial"/>
+      <p style={{fontSize:12.5,color:"var(--muted)",marginTop:-8}}>Les connecteurs vers les listes officielles (ONU, OFAC, UE) et fournisseurs commerciaux (ex. LSEG World-Check) nécessitent un accès/licence à activer avant la mise en production — voir Annexe B du prompt maître.</p>
+      <div className="card">
+        <table>
+          <thead><tr><th>Réf.</th><th>Nom / entité</th><th>Liste</th><th>Score de correspondance</th><th>Statut</th><th>Date</th></tr></thead>
+          <tbody>
+            {SANCTIONS_SEED.map(s=>(
+              <tr key={s.id}><td>{s.id}</td><td>{s.nom}</td><td>{s.liste}</td><td>{s.score}</td><td><Badge>{s.statut}</Badge></td><td>{s.date}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>}
+
+    {tab==="cenaref" && <div>
+      <div className="confidential">🔒 Espace hautement confidentiel — accès restreint aux profils habilités ; aucune transmission réelle n'est effectuée depuis ce prototype.</div>
+      <StatusBanner level="dev"/>
+      <div className="card">
+        <table>
+          <thead><tr><th>Dossier</th><th>Client</th><th>Date détection</th><th>Date DOS</th><th>Statut</th><th>Analyste</th></tr></thead>
+          <tbody>
+            {CENAREF_SEED.map(d=>(
+              <tr key={d.id}><td>{d.id}</td><td>{d.client}</td><td>{d.dateDetection}</td><td>{d.dateDOS}</td><td><Badge>{d.statut}</Badge></td><td>{d.analyste}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>}
+
+    {tab==="risk" && <div>
+      <StatusBanner level="dev"/>
+      <div className="card">
+        <div className="section-title">Évaluation des risques LBC/FTP par segment</div>
+        {[
+          {label:"Clientèle entreprises", v:68},{label:"Clientèle particuliers", v:34},
+          {label:"Produits Trade Finance", v:71},{label:"Mobile Money", v:52},
+          {label:"Correspondants bancaires", v:40},{label:"Secteur minier / négoce", v:85},
+        ].map(d=>(
+          <div className="bar-row" key={d.label}>
+            <span className="label">{d.label}</span>
+            <div className="bar-track"><div className="bar-fill" style={{width:d.v+"%",background: d.v>=70?"var(--red)": d.v>=45?"var(--amber)":"var(--green)"}}></div></div>
+            <span style={{width:36,textAlign:"right"}}>{d.v}</span>
+          </div>
+        ))}
+      </div>
+    </div>}
+
+    {tab==="corr" && <div>
+      <StatusBanner level="partial"/>
+      <div className="card">
+        <table>
+          <thead><tr><th>Correspondant</th><th>Pays</th><th>Due diligence</th><th>Dernière revue</th><th>Statut</th></tr></thead>
+          <tbody>
+            <tr><td>Banque Continentale d'Afrique</td><td>RDC</td><td>Wolfsberg CBDDQ reçu</td><td>2026-05-10</td><td><Badge>Conforme</Badge></td></tr>
+            <tr><td>Standard Correspondent Bank</td><td>Afrique du Sud</td><td>En cours de renouvellement</td><td>2025-11-02</td><td><Badge>En revue</Badge></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>}
+
+    {tab==="data" && <div>
+      <StatusBanner level="planned"/>
+      <div className="card">
+        <div className="section-title">Qualité des données et gouvernance des modèles</div>
+        <div className="grid grid-3">
+          <KPI label="Anomalies de données (7j)" value="3,2%" sub="cible < 2%" subClass="bad"/>
+          <KPI label="Taux de faux positifs — screening" value="81%" sub="à réduire par calibrage" subClass="bad"/>
+          <KPI label="Transactions non intégrées" value="0" sub="aucun connecteur CBS actif (démo)" subClass="good"/>
+        </div>
+      </div>
+    </div>}
+  </div>;
+}
+
+/* ============================= PAGE : CONFORMITÉ RÉGLEMENTAIRE ============================= */
+
+function Reglementaire(){
+  const [tab,setTab] = useState("registre");
+  const [obligations,setObligations] = useLocal("cip_obligations", OBLIGATIONS_SEED);
+  const [q,setQ] = useState("");
+  const [showNew,setShowNew] = useState(false);
+  const [form,setForm] = useState({texte:"",autorite:"BCC",article:"",direction:"Conformité réglementaire",responsable:"",echeance:"",criticite:"Moyenne"});
+
+  const tabs = [
+    {id:"veille",label:"Veille réglementaire"},
+    {id:"registre",label:"Registre des obligations"},
+    {id:"reporting",label:"Reporting réglementaire"},
+    {id:"bcc",label:"Relations BCC"},
+    {id:"index",label:"Mises à l'index & gels"},
+  ];
+
+  const filtered = obligations.filter(o=> (o.texte+o.direction+o.responsable).toLowerCase().includes(q.toLowerCase()));
+
+  function addObligation(){
+    const id = "OB-"+String(obligations.length+1).padStart(3,"0");
+    setObligations([...obligations, {...form, id, datePub:todayISO(), dateEntree:todayISO(), frequence:"Continue", statut:"En analyse", preuve:"—"}]);
+    setShowNew(false);
+    setForm({texte:"",autorite:"BCC",article:"",direction:"Conformité réglementaire",responsable:"",echeance:"",criticite:"Moyenne"});
+  }
+
+  return <div>
+    <h1 className="page-title">03 — Département Conformité réglementaire</h1>
+    <p className="page-desc">Transformer les textes et attentes du régulateur en obligations, responsables, échéances et preuves.</p>
+    <Tabs tabs={tabs} active={tab} onChange={setTab}/>
+
+    {tab==="veille" && <div>
+      <StatusBanner level="partial"/>
+      <div className="card" style={{marginBottom:12,background:"#FFF7EC",border:"1px solid #F0DBA8"}}>
+        <div style={{fontSize:13,color:"#8A6400"}}>⚠ Pack réglementaire RDC — BCC/CENAREF : compilation à partir de <b>sources publiques</b> (GAFI/GABAC, presse économique, recueils de textes). Aucune entrée n'est <b>vérifiée juridiquement</b> sur source primaire (Journal Officiel, bcc.cd, CENAREF) — à confirmer avant tout usage de conformité réel.</div>
+      </div>
+      <div className="card">
+        <div className="section-title">Textes réglementaires identifiés (RDC — BCC / CENAREF / GAFI)</div>
+        <table>
+          <thead><tr><th>Date</th><th>Source</th><th>Objet</th><th>Impact préliminaire</th><th>Vérifié</th><th></th></tr></thead>
+          <tbody>
+            {REGWATCH_SEED.map((r,i)=>(
+              <tr key={i}>
+                <td style={{whiteSpace:"nowrap"}}>{r.date}</td>
+                <td><Badge>{r.source}</Badge></td>
+                <td>{r.titre}</td>
+                <td style={{color:"var(--muted)"}}>{r.impact}</td>
+                <td>{r.verifie ? <span className="badge b-green">Oui</span> : <span className="badge b-amber">Non</span>}</td>
+                <td>{r.lien && <a href={r.lien} target="_blank" rel="noopener noreferrer" style={{fontSize:12,color:"var(--orange)",fontWeight:700}}>Source ↗</a>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>}
+
+    {tab==="registre" && <div>
+      <StatusBanner level="dev"/>
+      <Toolbar>
+        <SearchBox value={q} onChange={setQ} placeholder="Rechercher une obligation, un responsable…"/>
+        <button className="btn" onClick={()=>setShowNew(true)}>+ Nouvelle obligation</button>
+      </Toolbar>
+      <div className="card">
+        <table>
+          <thead><tr><th>Réf.</th><th>Obligation</th><th>Autorité</th><th>Direction</th><th>Responsable</th><th>Échéance</th><th>Criticité</th><th>Statut</th><th>Source</th></tr></thead>
+          <tbody>
+            {filtered.map(o=>(
+              <tr key={o.id}>
+                <td>{o.id}</td><td style={{maxWidth:220}}>{o.texte}</td><td>{o.autorite}</td><td>{o.direction}</td>
+                <td>{o.responsable}</td><td>{o.echeance}</td><td><Badge>{o.criticite}</Badge></td><td><Badge>{o.statut}</Badge></td>
+                <td>{o.sourceLien ? <a href={o.sourceLien} target="_blank" rel="noopener noreferrer" style={{fontSize:12,color:"var(--orange)",fontWeight:700}}>Voir ↗</a> : <span style={{color:"var(--muted)",fontSize:12}}>—</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {showNew && <Modal title="Nouvelle obligation réglementaire" onClose={()=>setShowNew(false)}>
+        <div className="field"><label>Intitulé de l'obligation</label><input type="text" value={form.texte} onChange={e=>setForm({...form,texte:e.target.value})}/></div>
+        <div className="field"><label>Autorité</label>
+          <select value={form.autorite} onChange={e=>setForm({...form,autorite:e.target.value})}>
+            <option>BCC</option><option>CENAREF</option><option>Loi RDC</option><option>GAFI</option><option>ISO</option>
+          </select>
+        </div>
+        <div className="field"><label>Article / référence</label><input type="text" value={form.article} onChange={e=>setForm({...form,article:e.target.value})}/></div>
+        <div className="field"><label>Direction responsable</label>
+          <select value={form.direction} onChange={e=>setForm({...form,direction:e.target.value})}>
+            <option>LBC/FTP</option><option>Conformité réglementaire</option><option>KYC & Éthique</option><option>Administration</option>
+          </select>
+        </div>
+        <div className="field"><label>Responsable</label><input type="text" value={form.responsable} onChange={e=>setForm({...form,responsable:e.target.value})}/></div>
+        <div className="field"><label>Échéance</label><input type="date" value={form.echeance} onChange={e=>setForm({...form,echeance:e.target.value})}/></div>
+        <div className="field"><label>Criticité</label>
+          <select value={form.criticite} onChange={e=>setForm({...form,criticite:e.target.value})}>
+            <option>Élevée</option><option>Moyenne</option><option>Faible</option>
+          </select>
+        </div>
+        <button className="btn" onClick={addObligation}>Enregistrer dans le registre</button>
+      </Modal>}
+    </div>}
+
+    {tab==="reporting" && <div>
+      <StatusBanner level="partial"/>
+      <div className="card">
+        <table>
+          <thead><tr><th>Rapport</th><th>Destinataire</th><th>Fréquence</th><th>Échéance</th><th>Statut</th></tr></thead>
+          <tbody>
+            <tr><td>Reporting opérations de change</td><td>BCC</td><td>Mensuelle</td><td>2026-01-05</td><td><Badge>En retard</Badge></td></tr>
+            <tr><td>Statistiques LBC/FTP</td><td>CENAREF</td><td>Trimestrielle</td><td>2027-01-15</td><td><Badge>Conforme</Badge></td></tr>
+            <tr><td>Reporting prudentiel consolidé</td><td>BCC</td><td>Mensuelle</td><td>2026-01-10</td><td><Badge>Conforme</Badge></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>}
+
+    {tab==="bcc" && <div>
+      <StatusBanner level="planned"/>
+      <div className="card">
+        <table>
+          <thead><tr><th>Référence</th><th>Objet</th><th>Type</th><th>Échéance réponse</th><th>Statut</th></tr></thead>
+          <tbody>
+            <tr><td>BCC-2026-114</td><td>Demande d'informations — exposition secteur minier</td><td>Requête</td><td>2026-12-20</td><td><Badge>En cours</Badge></td></tr>
+            <tr><td>BCC-2026-098</td><td>Mission de supervision LBC/FTP</td><td>Inspection</td><td>Clôturée</td><td><Badge>Conforme</Badge></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>}
+
+    {tab==="index" && <div>
+      <StatusBanner level="planned"/>
+      <div className="card">
+        <table>
+          <thead><tr><th>Décision</th><th>Nature</th><th>Client concerné</th><th>Statut d'exécution</th></tr></thead>
+          <tbody>
+            <tr><td>Gel judiciaire n°2026-77</td><td>Gel judiciaire</td><td>Dossier confidentiel</td><td><Badge>Exécuté — preuve archivée</Badge></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>}
+  </div>;
+}
+
+/* ============================= PAGE : KYC & ÉTHIQUE ============================= */
+
+function Kyc(){
+  const [tab,setTab] = useState("c360");
+  const [q,setQ] = useState("");
+  const [sel,setSel] = useState(null);
+  const tabs = [
+    {id:"c360",label:"Customer Compliance 360°"},
+    {id:"cdd",label:"KYC / CDD / EDD"},
+    {id:"ppe",label:"PPE & bénéficiaires effectifs"},
+    {id:"quality",label:"KYC Quality & Remediation"},
+    {id:"ethique",label:"Éthique & conflits d'intérêts"},
+    {id:"alerte",label:"Whistleblowing"},
+  ];
+  const clients = CLIENTS_SEED.filter(c=>c.nom.toLowerCase().includes(q.toLowerCase()));
+
+  return <div>
+    <h1 className="page-title">04 — Département KYC & Éthique</h1>
+    <p className="page-desc">Connaître le client, ses bénéficiaires effectifs, ses risques et préserver une culture d'intégrité.</p>
+    <Tabs tabs={tabs} active={tab} onChange={setTab}/>
+
+    {tab==="c360" && <div>
+      <StatusBanner level="dev"/>
+      <Toolbar><SearchBox value={q} onChange={setQ} placeholder="Rechercher un client (nom, CIF)…"/></Toolbar>
+      <div className="two-col">
+        <div className="card">
+          <table>
+            <thead><tr><th>CIF</th><th>Client</th><th>Type</th><th>Risque</th><th>KYC</th><th>Prochaine revue</th></tr></thead>
+            <tbody>
+              {clients.map(c=>(
+                <tr key={c.id} onClick={()=>setSel(c)}>
+                  <td>{c.id}</td><td>{c.nom}</td><td>{c.type}</td><td><Badge>{c.risque}</Badge></td><td><Badge>{c.statutKYC}</Badge></td><td>{c.prochaineRevue}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="card">
+          <div className="section-title">Vue 360°</div>
+          {!sel && <div className="empty">Sélectionnez un client pour afficher sa fiche complète (identité, bénéficiaires effectifs, profil transactionnel, écrans PPE/éthique restant cloisonnés selon habilitation).</div>}
+          {sel && <div className="detail-panel">
+            <div className="avatar" style={{marginBottom:6}}>{sel.nom.split(" ").map(w=>w[0]).slice(0,2).join("")}</div>
+            <div className="kv"><span className="k">Nom / raison sociale</span><span>{sel.nom}</span></div>
+            <div className="kv"><span className="k">Type</span><span>{sel.type}</span></div>
+            <div className="kv"><span className="k">Agence</span><span>{sel.agence}</span></div>
+            <div className="kv"><span className="k">Risque</span><span><Badge>{sel.risque}</Badge></span></div>
+            <div className="kv"><span className="k">PPE</span><span>{sel.ppe}</span></div>
+            <div className="kv"><span className="k">Statut KYC</span><span><Badge>{sel.statutKYC}</Badge></span></div>
+            <div className="kv"><span className="k">Dernière revue</span><span>{sel.derniereRevue}</span></div>
+            <div className="kv"><span className="k">Prochaine revue</span><span>{sel.prochaineRevue}</span></div>
+            <div style={{fontSize:11,color:"var(--muted)",marginTop:6}}>Les dossiers d'investigation AML et signalements d'éthique liés à ce client, s'il en existe, ne sont pas affichés ici (cloisonnement, rubrique 24/29).</div>
+          </div>}
+        </div>
+      </div>
+    </div>}
+
+    {tab==="cdd" && <div>
+      <StatusBanner level="dev"/>
+      <div className="card">
+        <div className="section-title">Checklist documentaire — Entreprise (exemple)</div>
+        {["Statuts et immatriculation (RCCM)","Identité des dirigeants et actionnaires ≥ 25%","Justificatif d'adresse du siège","Origine des fonds / activité économique","Résolution d'ouverture de compte"].map((c,i)=>(
+          <div className="checklist-item" key={i}><input type="checkbox" defaultChecked={i<3}/> {c}</div>
+        ))}
+      </div>
+    </div>}
+
+    {tab==="ppe" && <div>
+      <StatusBanner level="partial"/>
+      <div className="card">
+        <table>
+          <thead><tr><th>Client</th><th>Statut PPE</th><th>Lien</th><th>Approbation renforcée</th><th>Dernière revue</th></tr></thead>
+          <tbody>
+            <tr><td>Honorable Didier Kasongo</td><td><Badge>Oui — national</Badge></td><td>Titulaire</td><td>Validée — Directeur Conformité</td><td>2025-04-10</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>}
+
+    {tab==="quality" && <div>
+      <StatusBanner level="dev"/>
+      <div className="grid grid-3" style={{marginBottom:16}}>
+        <KPI label="Dossiers KYC à jour" value="83%" sub="cible 95%" subClass="bad"/>
+        <KPI label="Âge moyen des pièces" value="7,2 mois" sub="" />
+        <KPI label="Revues en retard" value="1" sub="plan PA-13 en cours" subClass="bad"/>
+      </div>
+      <div className="card">
+        <div className="section-title">Plan de remédiation en cours</div>
+        <table>
+          <thead><tr><th>Agence</th><th>Dossiers en anomalie</th><th>Avancement</th></tr></thead>
+          <tbody>
+            <tr><td>Kinshasa Gombe</td><td>14</td><td><div className="progress-track"></div><div className="bar-track" style={{width:160}}><div className="bar-fill" style={{width:"65%",background:"var(--orange)"}}></div></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>}
+
+    {tab==="ethique" && <div>
+      <StatusBanner level="dev"/>
+      <div className="card">
+        <table>
+          <thead><tr><th>Réf.</th><th>Collaborateur</th><th>Nature</th><th>Statut</th><th>Date</th></tr></thead>
+          <tbody>
+            {CONFLICTS_SEED.map(c=>(
+              <tr key={c.id}><td>{c.id}</td><td>{c.collaborateur}</td><td>{c.nature}</td><td><Badge>{c.statut}</Badge></td><td>{c.date}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>}
+
+    {tab==="alerte" && <div>
+      <div className="confidential">🔒 Canal protégé — accès restreint ; anonymat possible selon la politique interne.</div>
+      <StatusBanner level="planned"/>
+      <div className="card empty">Aucun signalement actif dans cette démonstration. Le formulaire sécurisé et le registre confidentiel seront développés en phase 3.</div>
+    </div>}
+  </div>;
+}
+
+/* ============================= PAGE : DOCUMENTATION ============================= */
+
+function Documentation(){
+  const [tab,setTab] = useState("biblio");
+  const tabs = [{id:"biblio",label:"Bibliothèque réglementaire"},{id:"ocr",label:"Import & OCR"},{id:"versions",label:"Versions & comparaisons"}];
+  return <div>
+    <h1 className="page-title">05 — Documentation réglementaire</h1>
+    <p className="page-desc">Mémoire réglementaire et institutionnelle de la banque : lois, instructions, politiques, procédures et correspondances.</p>
+    <Tabs tabs={tabs} active={tab} onChange={setTab}/>
+    {tab==="biblio" && <div>
+      <StatusBanner level="dev"/>
+      <div className="card">
+        <table>
+          <thead><tr><th>Document</th><th>Domaine</th><th>Autorité</th><th>Statut juridique</th><th>Version</th></tr></thead>
+          <tbody>
+            {OBLIGATIONS_SEED.map(o=>(
+              <tr key={o.id}><td>{o.texte}</td><td>{o.direction}</td><td>{o.autorite}</td><td><Badge>En vigueur</Badge></td><td>v1.0</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>}
+    {tab==="ocr" && <div>
+      <StatusBanner level="planned"/>
+      <div className="card">
+        <p style={{fontSize:13,color:"var(--muted)"}}>L'import de masse et le moteur OCR nécessitent l'intégration d'un service de reconnaissance de texte hébergé en interne (cf. rubrique 32 / 45). Le flux cible est illustré ci-dessous.</p>
+        <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
+          {["Import (PDF/JPEG/Word)","Vérification format & sécurité","OCR & extraction","Validation humaine","Indexation & publication"].map((s,i)=>(
+            <div key={i} className="badge b-navy" style={{padding:"8px 12px",fontSize:12}}>{i+1}. {s}</div>
+          ))}
+        </div>
+      </div>
+    </div>}
+    {tab==="versions" && <div>
+      <StatusBanner level="planned"/>
+      <div className="card empty">Comparateur de versions réglementaires — à développer avec le Compliance AI Copilot (rubrique 35).</div>
+    </div>}
+  </div>;
+}
+
+/* ============================= PAGE : COPILOT ============================= */
+
+function Copilot(){
+  const [messages,setMessages] = useState([
+    {role:"ai",text:"Bonjour, je suis le Compliance AI Copilot. Dans cette démonstration, mes réponses sont des exemples illustratifs — en production, chaque réponse citera un texte, un article et un lien vers l'original, avec validation humaine obligatoire avant toute application (rubrique 34)."},
+  ]);
+  const [input,setInput] = useState("");
+
+  function send(){
+    if(!input.trim()) return;
+    const userMsg = {role:"user",text:input};
+    const answer = {role:"ai",text:"Exemple de réponse structurée : d'après le registre des obligations, cette question relève de l'Instruction BCC n°24 (Art. 12). Statut : en vigueur depuis le 01/06/2025. Je ne dispose pas, dans cette démonstration, d'une base documentaire validée — en production, cette réponse citerait le passage exact et signalerait toute incertitude plutôt que d'inventer un délai ou un seuil.",cite:"Source simulée — Registre des obligations, OB-001"};
+    setMessages([...messages, userMsg, answer]);
+    setInput("");
+  }
+
+  return <div>
+    <h1 className="page-title">06 — Compliance AI Copilot</h1>
+    <p className="page-desc">Assistant de recherche documentaire augmentée (RAG) dédié à la conformité bancaire congolaise et internationale.</p>
+    <StatusBanner level="partial"/>
+    <div className="card" style={{maxWidth:820}}>
+      <div className="chat-wrap">
+        {messages.map((m,i)=>(
+          <div key={i} className={"chat-bubble "+(m.role==="user"?"chat-user":"chat-ai")} style={{alignSelf:m.role==="user"?"flex-end":"flex-start"}}>
+            {m.text}
+            {m.cite && <span className="tag-cite">📎 {m.cite}</span>}
+          </div>
+        ))}
+      </div>
+      <div style={{display:"flex",gap:8,marginTop:16}}>
+        <input type="text" style={{flex:1}} placeholder="Posez une question réglementaire…" value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>e.key==="Enter"&&send()}/>
+        <button className="btn" onClick={send}>Envoyer</button>
+      </div>
+    </div>
+  </div>;
+}
+
+/* ============================= PAGE : CONTRÔLES ============================= */
+
+function Controles(){
+  const [plans,setPlans] = useLocal("cip_plans", ACTIONPLANS_SEED);
+  return <div>
+    <h1 className="page-title">07 — Contrôles & plans d'action</h1>
+    <p className="page-desc">Bibliothèque de contrôles, missions et suivi des plans d'action issus des recommandations BCC, CENAREF et audit.</p>
+    <StatusBanner level="dev"/>
+    <div className="two-col">
+      <div className="card">
+        <div className="section-title">Bibliothèque de contrôles</div>
+        <table>
+          <thead><tr><th>Contrôle</th><th>Type</th><th>Dernier résultat</th><th>Date</th></tr></thead>
+          <tbody>
+            {CONTROLS_SEED.map(c=>(
+              <tr key={c.id}><td>{c.titre}</td><td>{c.type}</td><td><Badge>{c.dernierResultat}</Badge></td><td>{c.date}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="card">
+        <div className="section-title">Plans d'action</div>
+        {plans.map(p=>(
+          <div key={p.id} style={{marginBottom:14}}>
+            <div style={{fontSize:12.6,fontWeight:600}}>{p.titre}</div>
+            <div style={{fontSize:11.5,color:"var(--muted)",margin:"3px 0 6px 0"}}>{p.responsable} · échéance {p.echeance} · <Badge>{p.statut}</Badge></div>
+            <div className="bar-track"><div className="bar-fill" style={{width:p.avancement+"%",background:p.avancement===100?"var(--green)":"var(--orange)"}}></div></div>
+          </div>
+        ))}
+      </div>
+    </div>
+  </div>;
+}
+
+/* ============================= PAGE : ACADEMY ============================= */
+
+function Academy(){
+  return <div>
+    <h1 className="page-title">08 — Compliance Academy</h1>
+    <p className="page-desc">Formations, parcours obligatoires par fonction, évaluations et suivi de la culture de conformité.</p>
+    <StatusBanner level="dev"/>
+    <div className="card">
+      {TRAININGS_SEED.map(t=>(
+        <div key={t.id} style={{marginBottom:14}}>
+          <div style={{display:"flex",justifyContent:"space-between",fontSize:12.8}}>
+            <span style={{fontWeight:600}}>{t.titre}</span>
+            <span style={{color:"var(--muted)"}}>{t.cible} · échéance {t.echeance}</span>
+          </div>
+          <div className="bar-track" style={{marginTop:6}}><div className="bar-fill" style={{width:t.couverture+"%",background:t.couverture>=80?"var(--green)":t.couverture>=60?"var(--amber)":"var(--red)"}}></div></div>
+          <div style={{fontSize:11,color:"var(--muted)",marginTop:3}}>{t.couverture}% de couverture</div>
+        </div>
+      ))}
+    </div>
+  </div>;
+}
+
+/* ============================= PAGE : RAPPORTS ============================= */
+
+function Rapports(){
+  const data = [62,58,65,70,68,74,71,77,80,76,81,tauxCourant()];
+  function tauxCourant(){ return 83; }
+  const max = 100;
+  return <div>
+    <h1 className="page-title">09 — Rapports & statistiques</h1>
+    <p className="page-desc">Indicateurs destinés au Directeur de la Conformité, à la Direction générale, aux comités et au Conseil d'administration.</p>
+    <StatusBanner level="dev"/>
+    <div className="card">
+      <div className="section-title">Évolution du taux de conformité global (12 derniers mois — données simulées)</div>
+      <svg viewBox="0 0 600 180" style={{width:"100%",height:180}}>
+        <polyline fill="none" stroke="#E8732C" strokeWidth="3"
+          points={data.map((v,i)=>`${i*54+10},${170-(v/max*150)}`).join(" ")}/>
+        {data.map((v,i)=>(
+          <circle key={i} cx={i*54+10} cy={170-(v/max*150)} r="3.5" fill="#0B2545"/>
+        ))}
+        <line x1="0" y1="170" x2="600" y2="170" stroke="#E3E8EF" strokeWidth="1"/>
+      </svg>
+    </div>
+    <div className="grid grid-3" style={{marginTop:16}}>
+      <KPI label="Rapports soumis dans les délais" value="88%" sub="cible 100%" subClass="bad"/>
+      <KPI label="Recommandations clôturées" value="71%" sub="sur 12 mois" />
+      <KPI label="Risque résiduel moyen" value="Moyen" sub="stable vs trimestre précédent"/>
+    </div>
+    <div className="toolbar" style={{marginTop:16}}>
+      <button className="btn-outline">Exporter Excel</button>
+      <button className="btn-outline">Exporter PDF</button>
+      <button className="btn-outline">Exporter PowerPoint</button>
+    </div>
+  </div>;
+}
+
+/* ============================= PAGE : MON ESPACE ============================= */
+
+function MonEspace(){
+  const [tasks,setTasks] = useLocal("cip_tasks", [
+    {id:1,titre:"Valider la remédiation KYC agence Gombe",echeance:"2026-12-20",fait:false},
+    {id:2,titre:"Répondre à la demande BCC-2026-114",echeance:"2026-12-20",fait:false},
+    {id:3,titre:"Revoir l'alerte AL-1041",echeance:"2026-12-16",fait:false},
+    {id:4,titre:"Clôturer le contrôle CTR-19",echeance:"2026-12-10",fait:true},
+  ]);
+  const [newTask,setNewTask] = useState("");
+  function toggle(id){ setTasks(tasks.map(t=>t.id===id?{...t,fait:!t.fait}:t)); }
+  function add(){
+    if(!newTask.trim()) return;
+    setTasks([...tasks,{id:Date.now(),titre:newTask,echeance:todayISO(),fait:false}]);
+    setNewTask("");
+  }
+  return <div>
+    <h1 className="page-title">10 — Mon espace de travail</h1>
+    <p className="page-desc">Mes tâches, mes validations en attente et mon calendrier d'échéances consolidé.</p>
+    <StatusBanner level="dev"/>
+    <div className="card" style={{maxWidth:600}}>
+      <div className="section-title">Mes tâches ({tasks.filter(t=>!t.fait).length} en cours)</div>
+      {tasks.map(t=>(
+        <div className="checklist-item" key={t.id} style={{justifyContent:"space-between"}}>
+          <span style={{display:"flex",alignItems:"center",gap:8,textDecoration:t.fait?"line-through":"none",color:t.fait?"var(--muted)":"var(--text)"}}>
+            <input type="checkbox" checked={t.fait} onChange={()=>toggle(t.id)}/> {t.titre}
+          </span>
+          <span style={{fontSize:11,color:"var(--muted)"}}>{t.echeance}</span>
+        </div>
+      ))}
+      <div style={{display:"flex",gap:8,marginTop:14}}>
+        <input type="text" placeholder="Ajouter une tâche…" style={{flex:1}} value={newTask} onChange={e=>setNewTask(e.target.value)} onKeyDown={e=>e.key==="Enter"&&add()}/>
+        <button className="btn" onClick={add}>Ajouter</button>
+      </div>
+    </div>
+  </div>;
+}
+
+/* ============================= PAGE : ADMINISTRATION ============================= */
+
+function Administration(){
+  const [tab,setTab] = useState("users");
+  const tabs = [{id:"users",label:"Utilisateurs & habilitations"},{id:"org",label:"Organisation"},{id:"audit",label:"Journal d'audit"}];
+  return <div>
+    <h1 className="page-title">11 — Administration</h1>
+    <p className="page-desc">Gestion des utilisateurs, de l'organisation, des règles et de la sécurité de la plateforme.</p>
+    <Tabs tabs={tabs} active={tab} onChange={setTab}/>
+    {tab==="users" && <div>
+      <StatusBanner level="dev"/>
+      <div className="card">
+        <table>
+          <thead><tr><th>Utilisateur</th><th>Rôle</th><th>Modules accessibles</th></tr></thead>
+          <tbody>
+            {USERS_SEED.map(u=>(
+              <tr key={u.id}><td>{u.nom}</td><td>{u.role}</td><td>{u.modules}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>}
+    {tab==="org" && <div>
+      <StatusBanner level="dev"/>
+      <div className="card">
+        <div className="section-title">Organigramme de la Direction de la Conformité</div>
+        <div style={{fontSize:12.8,lineHeight:2}}>
+          <b>Directeur de la Conformité</b>
+          <div style={{paddingLeft:20}}>
+            ├ Responsable LBC/FTP — Transaction Monitoring, Sanctions Screening<br/>
+            ├ Responsable Conformité réglementaire — Veille, Reporting<br/>
+            └ Responsable KYC &amp; Éthique — KYC Center, Ethics Monitoring
+          </div>
+        </div>
+      </div>
+    </div>}
+    {tab==="audit" && <div>
+      <StatusBanner level="dev"/>
+      <div className="card">
+        <table>
+          <thead><tr><th>Horodatage</th><th>Utilisateur</th><th>Action</th></tr></thead>
+          <tbody>
+            {AUDIT_SEED.map((a,i)=>(
+              <tr key={i}><td>{a.date}</td><td>{a.utilisateur}</td><td>{a.action}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>}
+  </div>;
+}
+
+/* ============================= APP SHELL ============================= */
+
+function App(){
+  const [active,setActive] = useState("pilotage");
+  const pages = {
+    pilotage:<Pilotage/>, lbcftp:<LbcFtp/>, reglementaire:<Reglementaire/>, kyc:<Kyc/>,
+    doc:<Documentation/>, copilot:<Copilot/>, controles:<Controles/>, academy:<Academy/>,
+    rapports:<Rapports/>, espace:<MonEspace/>, admin:<Administration/>,
+  };
+  const currentLabel = MENUS.find(m=>m.id===active).label;
+  return <div className="app">
+    <div className="sidebar">
+      <div className="brand">
+        <div className="title">CIP</div>
+        <div className="sub">Compliance Intelligence Platform</div>
+      </div>
+      <div className="nav">
+        {MENUS.map(m=>(
+          <div key={m.id} className={"nav-item "+(active===m.id?"active":"")} onClick={()=>setActive(m.id)}>
+            <span className="nav-num">{m.num}</span>{m.label}
+          </div>
+        ))}
+      </div>
+      <div className="sidebar-footer">
+        Banque commerciale — RDC<br/>Prototype fonctionnel · données de démonstration
+      </div>
+    </div>
+    <div className="main">
+      <div className="topbar">
+        <div className="crumb">CIP / <b>{currentLabel}</b></div>
+        <div className="topbar-right">
+          <div className="search-global">🔍<input type="text" placeholder="Recherche globale…"/></div>
+          <div className="avatar">DC</div>
+        </div>
+      </div>
+      <div className="content">{pages[active]}</div>
+    </div>
+  </div>;
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>

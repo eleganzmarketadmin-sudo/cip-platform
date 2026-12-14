@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: cip-api-preprod
+    runtime: docker
+    rootDir: api
+    dockerfilePath: ./Dockerfile
+    plan: free
+    envVars:
+      - key: CIP_JWT_SECRET
+        generateValue: true
+      - key: CIP_SEED_DEMO
+        value: "true"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: cip-db-preprod
+          property: connectionString
+
+databases:
+  - name: cip-db-preprod
+    plan: free
+    databaseName: cip
+    user: cip

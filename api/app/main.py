@@ -1,0 +1,51 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from .config import settings
+from .database import init_db
+from .routers import auth, obligations, audit, institutions, regulatory_pack
+
+app = FastAPI(
+    title=f"{settings.product_name} — API",
+    description=(
+        "Socle serveur API First de CIP (rubrique 57 du prompt maître). "
+        "Point de départ réel du backend centralisé — à compléter avec les "
+        "moteurs AML, screening, KYC, CENAREF, etc. avant toute exploitation "
+        "bancaire (voir README.md pour l'état d'avancement honnête)."
+    ),
+    version="0.1.0-dev",
+)
+
+# CORS ouvert pour le développement local uniquement. En production, restreindre
+# strictement aux origines des interfaces officielles (web, PWA) — rubrique 45.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(auth.router)
+app.include_router(obligations.router)
+app.include_router(audit.router)
+app.include_router(institutions.router)
+app.include_router(regulatory_pack.router)
+
+
+@app.on_event("startup")
+def on_startup():
+    init_db()
+    if settings.seed_demo_on_startup:
+        # Déploiement préprod de test uniquement (CIP_SEED_DEMO=true) : charge
+        # le pack réglementaire RDC et l'institution de démonstration. Ne
+        # JAMAIS activer cette variable sur un environnement avec de vraies
+        # données bancaires (rubrique 53).
+        from .seed import run as seed_run
+
+        seed_run()
+
+
+@app.get("/health", tags=["Santé"])
+def health():
+    return {"status": "ok", "product": settings.product_name}

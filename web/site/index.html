@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CIP — Compliance Intelligence Platform | Éditeur RegTech bancaire</title>
+<meta name="description" content="CIP — Compliance Intelligence Platform. Plateforme RegTech bancaire intégrée pour la conformité, la LBC/FTP, le KYC et la gestion réglementaire, pensée pour le marché congolais et adaptable à d'autres pays."/>
+<style>
+:root{
+  --navy:#0B2545; --navy2:#13335E;
+  --orange:#E8732C; --orange-dark:#D5641F;
+  --bg:#F4F6F9; --card:#FFFFFF; --border:#E3E8EF;
+  --text:#1A2130; --muted:#5B6476;
+}
+*{box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.6;}
+a{color:inherit;text-decoration:none;}
+.wrap{max-width:1140px;margin:0 auto;padding:0 24px;}
+header{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--border);z-index:40;}
+.navbar{display:flex;align-items:center;justify-content:space-between;padding:14px 0;}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;color:var(--navy);}
+.logo span{color:var(--orange);}
+nav.links{display:flex;gap:22px;font-size:13.5px;font-weight:600;color:var(--navy2);}
+nav.links a:hover{color:var(--orange);}
+.nav-actions{display:flex;gap:10px;align-items:center;}
+.btn{display:inline-block;padding:9px 18px;border-radius:7px;font-size:13.5px;font-weight:700;cursor:pointer;border:none;}
+.btn-primary{background:var(--orange);color:#fff;}
+.btn-primary:hover{background:var(--orange-dark);}
+.btn-ghost{background:transparent;color:var(--navy);border:1.5px solid var(--border);}
+.btn-ghost:hover{border-color:var(--navy);}
+.lang-switch{font-size:12px;color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:5px 9px;cursor:pointer;background:#fff;}
+section{padding:72px 0;}
+.hero{background:linear-gradient(135deg,var(--navy) 0%,#132E57 60%,#1B4079 100%);color:#fff;padding:90px 0 80px 0;}
+.eyebrow{color:var(--orange);font-weight:700;font-size:12.5px;letter-spacing:1px;text-transform:uppercase;margin-bottom:14px;}
+.hero h1{font-size:42px;line-height:1.2;margin:0 0 18px 0;max-width:720px;}
+.hero p.lead{font-size:16.5px;color:#C9D4E6;max-width:600px;margin:0 0 30px 0;}
+.hero-actions{display:flex;gap:14px;flex-wrap:wrap;}
+.hero-stats{display:flex;gap:40px;margin-top:56px;flex-wrap:wrap;}
+.hero-stats div b{display:block;font-size:26px;color:#fff;}
+.hero-stats div span{font-size:12.5px;color:#A9B8D1;}
+.section-head{max-width:640px;margin-bottom:44px;}
+.section-head .eyebrow{color:var(--orange);}
+.section-head h2{font-size:30px;color:var(--navy);margin:0 0 12px 0;}
+.section-head p{color:var(--muted);font-size:15px;margin:0;}
+.grid{display:grid;gap:24px;}
+.grid-3{grid-template-columns:repeat(3,1fr);}
+.grid-4{grid-template-columns:repeat(4,1fr);}
+.grid-2{grid-template-columns:repeat(2,1fr);}
+@media(max-width:900px){.grid-3,.grid-4,.grid-2{grid-template-columns:1fr 1fr;}nav.links{display:none;}}
+@media(max-width:600px){.grid-3,.grid-4,.grid-2{grid-template-columns:1fr;} .hero h1{font-size:30px;}}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:26px 24px;}
+.card .icon{width:42px;height:42px;border-radius:10px;background:var(--orange);color:#fff;display:flex;align-items:center;justify-content:center;font-size:19px;margin-bottom:16px;}
+.card h3{font-size:16px;margin:0 0 8px 0;color:var(--navy);}
+.card p{font-size:13.6px;color:var(--muted);margin:0;}
+.alt{background:#fff;}
+.badge-pill{display:inline-block;background:#E7ECF5;color:var(--navy2);font-size:11.5px;font-weight:700;padding:4px 12px;border-radius:99px;margin-bottom:6px;}
+.inst-card{background:var(--navy);color:#fff;border-radius:12px;padding:28px;}
+.inst-card h3{margin:0 0 10px 0;font-size:17px;}
+.inst-card p{color:#C9D4E6;font-size:13.5px;margin:0 0 14px 0;}
+.inst-card ul{margin:0;padding-left:18px;font-size:13px;color:#DCE4F1;}
+.security-row{display:flex;gap:16px;align-items:flex-start;padding:18px 0;border-bottom:1px solid var(--border);}
+.security-row:last-child{border-bottom:none;}
+.security-row .num{font-weight:800;color:var(--orange);font-size:14px;width:28px;flex-shrink:0;}
+.security-row h4{margin:0 0 4px 0;font-size:14.5px;color:var(--navy);}
+.security-row p{margin:0;font-size:13.3px;color:var(--muted);}
+.pack-table{width:100%;border-collapse:collapse;font-size:13.6px;}
+.pack-table th{text-align:left;background:var(--navy);color:#fff;padding:12px 16px;font-size:12px;text-transform:uppercase;letter-spacing:.3px;}
+.pack-table td{padding:12px 16px;border-bottom:1px solid var(--border);}
+.pack-table tr:last-child td{border-bottom:none;}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:3px 9px;border-radius:6px;}
+.tag-live{background:#E7F6EE;color:#1E8E5A;}
+.tag-soon{background:#FDF3E0;color:#C98A14;}
+.pricing-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;}
+@media(max-width:900px){.pricing-grid{grid-template-columns:1fr;}}
+.price-card{background:#fff;border:1px solid var(--border);border-radius:14px;padding:30px 26px;position:relative;}
+.price-card.featured{border:2px solid var(--orange);box-shadow:0 12px 30px rgba(232,115,44,0.12);}
+.price-card .plan{font-weight:800;color:var(--navy);font-size:17px;margin-bottom:6px;}
+.price-card .desc{font-size:13px;color:var(--muted);margin-bottom:18px;}
+.price-card .price{font-size:13.5px;color:var(--navy2);font-weight:700;margin-bottom:18px;}
+.price-card ul{list-style:none;margin:0 0 22px 0;padding:0;font-size:13.3px;color:var(--text);}
+.price-card ul li{padding:6px 0;border-bottom:1px dashed var(--border);}
+.price-card ul li:before{content:"✓ ";color:var(--orange);font-weight:800;}
+.news-card{border:1px solid var(--border);border-radius:12px;overflow:hidden;background:#fff;}
+.news-card .thumb{height:90px;background:linear-gradient(135deg,var(--navy),#1B4079);}
+.news-card .body{padding:18px;}
+.news-card .date{font-size:11.5px;color:var(--orange);font-weight:700;margin-bottom:6px;}
+.news-card h4{margin:0 0 6px 0;font-size:14.5px;color:var(--navy);}
+.news-card p{margin:0;font-size:12.8px;color:var(--muted);}
+.faq-item{border-bottom:1px solid var(--border);padding:16px 0;}
+.faq-item summary{cursor:pointer;font-weight:700;color:var(--navy);font-size:14.5px;list-style:none;}
+.faq-item summary::-webkit-details-marker{display:none;}
+.faq-item summary:before{content:"+ ";color:var(--orange);}
+.faq-item p{margin:10px 0 0 18px;font-size:13.5px;color:var(--muted);}
+.contact-grid{display:grid;grid-template-columns:1fr 1fr;gap:40px;}
+@media(max-width:900px){.contact-grid{grid-template-columns:1fr;}}
+.form-field{margin-bottom:14px;}
+.form-field label{display:block;font-size:12.5px;font-weight:700;color:var(--navy2);margin-bottom:5px;}
+.form-field input,.form-field select,.form-field textarea{width:100%;border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:13.5px;font-family:inherit;}
+.notice{background:#FDF3E0;border:1px solid #F0DBA8;color:#8A6400;font-size:12.3px;padding:10px 14px;border-radius:8px;margin-bottom:18px;}
+.notice-sent{background:#E7F6EE;border:1px solid #BFE6D2;color:#1E8E5A;font-size:13px;padding:12px 14px;border-radius:8px;display:none;}
+footer{background:var(--navy);color:#B9C6DD;padding:50px 0 30px 0;font-size:13px;}
+.footer-grid{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:30px;margin-bottom:34px;}
+@media(max-width:800px){.footer-grid{grid-template-columns:1fr 1fr;}}
+.footer-grid h5{color:#fff;font-size:13px;margin:0 0 12px 0;text-transform:uppercase;letter-spacing:.4px;}
+.footer-grid a{display:block;color:#A9B8D1;font-size:13px;margin-bottom:8px;}
+.footer-grid a:hover{color:#fff;}
+.footer-bottom{border-top:1px solid rgba(255,255,255,0.12);padding-top:20px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:12px;color:#8396B5;}
+.country-flag{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--border);border-radius:99px;padding:5px 12px;font-size:12px;font-weight:700;color:var(--navy2);}
+.demo-banner{background:#FDF3E0;border-bottom:1px solid #F0DBA8;color:#8A6400;text-align:center;font-size:12.5px;padding:7px 10px;}
+</style>
+</head>
+<body>
+
+<div class="demo-banner">⚠ Site de démonstration — contenus et témoignages fictifs, publiés à titre d'illustration de l'offre CIP. Aucune donnée bancaire réelle n'est hébergée ici.</div>
+
+<header>
+  <div class="wrap navbar">
+    <div class="logo">CIP<span>.</span></div>
+    <nav class="links">
+      <a href="#presentation">Présentation</a>
+      <a href="#modules">Modules</a>
+      <a href="#institutions">Solutions</a>
+      <a href="#securite">Sécurité</a>
+      <a href="#pays">Pays</a>
+      <a href="#tarifs">Tarifs</a>
+      <a href="#actualites">Actualités</a>
+      <a href="#contact">Contact</a>
+    </nav>
+    <div class="nav-actions">
+      <span class="lang-switch">FR · EN</span>
+      <a href="#" class="btn btn-ghost" onclick="openSpace(event)">Espace professionnel</a>
+      <a href="#contact" class="btn btn-primary">Demander une démo</a>
+    </div>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap">
+    <div class="eyebrow">CIP / REGTECH BANCAIRE</div>
+    <h1>La plateforme de conformité bancaire pensée pour l'Afrique, en commençant par la RDC.</h1>
+    <p class="lead">CIP — Compliance Intelligence Platform réunit en un seul socle la LBC/FTP, la conformité réglementaire et le KYC & Éthique, avec une intelligence documentaire adaptée au cadre BCC et CENAREF.</p>
+    <div class="hero-actions">
+      <a href="#contact" class="btn btn-primary">Demander un devis</a>
+      <a href="#demo" class="btn btn-ghost" style="color:#fff;border-color:rgba(255,255,255,0.35);">Voir la démonstration</a>
+    </div>
+    <div class="hero-stats">
+      <div><b>11</b><span>modules métier intégrés</span></div>
+      <div><b>3</b><span>départements Conformité couverts</span></div>
+      <div><b>1<sup>er</sup></b><span>pack réglementaire : RDC (BCC/CENAREF)</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="presentation" class="alt">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="eyebrow">PRÉSENTATION</div>
+      <h2>Un éditeur, un socle commun, plusieurs manières d'y accéder</h2>
+      <p>CIP n'est pas un développement sur mesure pour une seule banque : c'est un produit RegTech, conçu pour être exploité par plusieurs établissements, avec un pack réglementaire dédié à chaque pays.</p>
+    </div>
+    <div class="grid grid-4">
+      <div class="card"><div class="icon">🖥</div><h3>Application web</h3><p>Interface métier complète, accessible par navigateur, installable en PWA.</p></div>
+      <div class="card"><div class="icon">💻</div><h3>Logiciel Desktop</h3><p>Version installable Windows (puis macOS/Linux), pour un usage professionnel intégré.</p></div>
+      <div class="card"><div class="icon">📱</div><h3>Mobile</h3><p>Application Android/iOS pour la consultation, les tâches et les validations autorisées.</p></div>
+      <div class="card"><div class="icon">🏦</div><h3>Déploiement bancaire privé</h3><p>Installation On-Premise, Private Cloud, SaaS ou hybride selon la politique de l'établissement.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="modules">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="eyebrow">MODULES ET FONCTIONNALITÉS</div>
+      <h2>Toute la Direction de la Conformité, dans un seul outil</h2>
+      <p>Organisée autour de trois départements et d'un socle transversal, à l'image de l'organisation réelle d'une Direction de la Conformité bancaire.</p>
+    </div>
+    <div class="grid grid-3">
+      <div class="card"><div class="icon">🛡</div><h3>LBC/FTP</h3><p>Transaction Monitoring, Sanctions Screening, dossiers CENAREF, évaluation des risques et correspondants bancaires.</p></div>
+      <div class="card"><div class="icon">📜</div><h3>Conformité réglementaire</h3><p>Veille, registre des obligations, reporting réglementaire, relations BCC, mises à l'index et gels.</p></div>
+      <div class="card"><div class="icon">🧾</div><h3>KYC & Éthique</h3><p>KYC Center 360°, PPE et bénéficiaires effectifs, conflits d'intérêts, conduite et signalements.</p></div>
+      <div class="card"><div class="icon">🤖</div><h3>Compliance AI Copilot</h3><p>Assistant documentaire augmenté, citant ses sources, avec validation humaine systématique.</p></div>
+      <div class="card"><div class="icon">📊</div><h3>Pilotage &amp; reporting</h3><p>Centre de pilotage exécutif, cartographie des risques, indicateurs et rapports personnalisables.</p></div>
+      <div class="card"><div class="icon">🔐</div><h3>Contrôles &amp; audit</h3><p>Compliance Monitoring Programme, plans d'action, journal d'audit infalsifiable.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="institutions" class="alt">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="eyebrow">SOLUTIONS PAR TYPE D'INSTITUTION</div>
+      <h2>Adapté au profil de chaque établissement</h2>
+    </div>
+    <div class="grid grid-3">
+      <div class="inst-card"><h3>Banques commerciales</h3><p>Le périmètre de référence de CIP, aligné sur les exigences BCC et CENAREF.</p><ul><li>LBC/FTP et sanctions complètes</li><li>KYC entreprises et particuliers</li><li>Reporting réglementaire multi-devises</li></ul></div>
+      <div class="inst-card"><h3>Institutions de microfinance</h3><p>Un périmètre allégé, orienté volumétrie et simplicité d'usage.</p><ul><li>KYC simplifié selon seuils légaux</li><li>Surveillance transactionnelle calibrée</li><li>Déploiement SaaS mutualisé</li></ul></div>
+      <div class="inst-card"><h3>Sociétés de transfert &amp; Mobile Money</h3><p>Des contrôles pensés pour les flux à forte volumétrie et faible montant unitaire.</p><ul><li>Scénarios de fractionnement dédiés</li><li>Screening haute fréquence</li><li>Interopérabilité paiements</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<section id="ia">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="eyebrow">IA ET INNOVATION</div>
+      <h2>Une intelligence artificielle encadrée, jamais substituée au jugement humain</h2>
+      <p>Le Compliance AI Copilot s'appuie sur une recherche documentaire augmentée (RAG) sur les textes validés de la banque — il ne décide jamais seul.</p>
+    </div>
+    <div class="grid grid-3">
+      <div class="card"><div class="icon">📎</div><h3>Réponses sourcées</h3><p>Chaque réponse cite le texte, l'article et le lien vers l'original ; les incertitudes sont signalées plutôt que masquées.</p></div>
+      <div class="card"><div class="icon">🧑‍⚖️</div><h3>Validation humaine obligatoire</h3><p>Aucune décision réglementaire, client ou disciplinaire n'est appliquée automatiquement depuis une suggestion de l'IA.</p></div>
+      <div class="card"><div class="icon">🔒</div><h3>Modèles maîtrisés</h3><p>OCR et IA hébergeables en environnement privé ; aucune donnée bancaire transmise à un service externe sans autorisation.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="securite" class="alt">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="eyebrow">SÉCURITÉ ET CONFIDENTIALITÉ</div>
+      <h2>Pensé pour l'exigence bancaire, pas seulement pour la démonstration</h2>
+    </div>
+    <div class="security-row"><div class="num">01</div><div><h4>Isolation multi-institutions</h4><p>Chaque banque dispose de ses propres données, documents, index et journaux — isolation testée contre les accès inter-institutions.</p></div></div>
+    <div class="security-row"><div class="num">02</div><div><h4>Cloisonnement des dossiers sensibles</h4><p>CENAREF, investigations AML et signalements d'éthique restent inaccessibles aux profils non habilités, y compris techniques.</p></div></div>
+    <div class="security-row"><div class="num">03</div><div><h4>Authentification forte</h4><p>MFA, SSO/Active Directory, droits par rôle et moindre privilège par défaut.</p></div></div>
+    <div class="security-row"><div class="num">04</div><div><h4>Traçabilité complète</h4><p>Journal d'audit infalsifiable sur toute action sensible, consultable par l'audit interne.</p></div></div>
+    <div class="security-row"><div class="num">05</div><div><h4>Réversibilité garantie</h4><p>Export documenté des données et des preuves ; aucune dépendance irréversible à un prestataire unique.</p></div></div>
+  </div>
+</section>
+
+<section id="pays">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="eyebrow">ADAPTATION RÉGLEMENTAIRE PAR PAYS</div>
+      <h2>Un pack réglementaire par marché, jamais un cadre générique</h2>
+      <p>Chaque pack est versionné, daté, sourcé et validé indépendamment — aucune équivalence entre cadres réglementaires n'est présumée.</p>
+    </div>
+    <table class="pack-table">
+      <thead><tr><th>Pack réglementaire</th><th>Autorités couvertes</th><th>Statut</th></tr></thead>
+      <tbody>
+        <tr><td>CIP Regulatory Pack — République démocratique du Congo</td><td>BCC, CENAREF</td><td><span class="tag tag-live">Premier pack — en développement prioritaire</span></td></tr>
+        <tr><td>Pack CEMAC</td><td>COBAC, ANIF (à confirmer)</td><td><span class="tag tag-soon">À l'étude — non engagé</span></td></tr>
+        <tr><td>Pack UMOA</td><td>BCEAO, CENTIF (à confirmer)</td><td><span class="tag tag-soon">À l'étude — non engagé</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="demo" class="alt">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="eyebrow">DOCUMENTATION &amp; DÉMONSTRATION</div>
+      <h2>Voir CIP en action, sur données fictives</h2>
+      <p>Le prototype fonctionnel reprend l'architecture complète à 11 menus du produit, avec un badge d'état honnête sur chaque écran (développé, partiel ou planifié).</p>
+    </div>
+    <div class="grid grid-2">
+      <div class="card">
+        <h3>Prototype applicatif CIP</h3>
+        <p style="margin-bottom:14px;">Centre de pilotage, LBC/FTP, Conformité réglementaire, KYC &amp; Éthique, Compliance AI Copilot et modules transversaux — données de démonstration.</p>
+        <a class="btn btn-primary" href="https://claude.ai/artifact/4RPpGxcpkbFgmNEJVHvyNW" target="_blank" rel="noopener">Ouvrir la démonstration ↗</a>
+      </div>
+      <div class="card">
+        <h3>Documentation publique</h3>
+        <p style="margin-bottom:14px;">Fiches modules, livre blanc sur l'adaptation au contexte congolais, et guide de mise en œuvre pour les équipes Conformité.</p>
+        <a class="btn btn-ghost" href="#contact">Demander l'accès à la documentation</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="tarifs">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="eyebrow">TARIFICATION</div>
+      <h2>Trois formules, à étudier avec votre établissement</h2>
+      <p>Les montants ci-dessous sont indicatifs et non engageants : chaque offre est construite avec l'établissement selon ses volumes et son périmètre.</p>
+    </div>
+    <div class="pricing-grid">
+      <div class="price-card">
+        <div class="plan">Essentiel</div>
+        <div class="desc">Institutions de petite taille, périmètre réglementaire de base.</div>
+        <div class="price">Sur devis</div>
+        <ul><li>Registre des obligations</li><li>KYC/CDD standard</li><li>Reporting réglementaire de base</li></ul>
+        <a href="#contact" class="btn btn-ghost" style="width:100%;text-align:center;display:block;">Demander un devis</a>
+      </div>
+      <div class="price-card featured">
+        <div class="plan">Professionnel</div>
+        <div class="desc">Le périmètre complet présenté sur ce site, pour une banque commerciale standard.</div>
+        <div class="price">Sur devis</div>
+        <ul><li>LBC/FTP, KYC &amp; Éthique complets</li><li>Compliance AI Copilot</li><li>Centre de pilotage exécutif</li></ul>
+        <a href="#contact" class="btn btn-primary" style="width:100%;text-align:center;display:block;">Demander un devis</a>
+      </div>
+      <div class="price-card">
+        <div class="plan">Enterprise</div>
+        <div class="desc">Groupes bancaires multi-pays, déploiements On-Premise avancés.</div>
+        <div class="price">Sur devis</div>
+        <ul><li>Multi-institutions et multi-pays</li><li>White Label complet</li><li>Support et SLA dédiés</li></ul>
+        <a href="#contact" class="btn btn-ghost" style="width:100%;text-align:center;display:block;">Nous contacter</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="actualites" class="alt">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="eyebrow">ACTUALITÉS</div>
+      <h2>Suivi du projet CIP</h2>
+    </div>
+    <div class="grid grid-3">
+      <div class="news-card"><div class="thumb"></div><div class="body"><div class="date">14 déc. 2026</div><h4>Premier prototype fonctionnel publié</h4><p>Centre de pilotage et trois départements Conformité navigables sur données de démonstration.</p></div></div>
+      <div class="news-card"><div class="thumb"></div><div class="body"><div class="date">14 déc. 2026</div><h4>Premier socle API testé de bout en bout</h4><p>Authentification, registre des obligations et journal d'audit reliés à une base de données réelle.</p></div></div>
+      <div class="news-card"><div class="thumb"></div><div class="body"><div class="date">À venir</div><h4>Pack réglementaire RDC — revue BCC/CENAREF</h4><p>Consolidation du corpus réglementaire avant extension des moteurs AML/KYC.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="eyebrow">ASSISTANCE</div>
+      <h2>Questions fréquentes</h2>
+    </div>
+    <details class="faq-item"><summary>CIP est-il lié à une seule banque ?</summary><p>Non. CIP est conçu comme un produit éditeur, avec un socle commun et des packs réglementaires par pays, exploitable par plusieurs institutions.</p></details>
+    <details class="faq-item"><summary>Où sont hébergées nos données ?</summary><p>Selon le mode de déploiement choisi : On-Premise dans votre infrastructure, Private Cloud dédié, SaaS mutualisé avec isolation vérifiée, ou hybride.</p></details>
+    <details class="faq-item"><summary>Le Compliance AI Copilot peut-il prendre des décisions seul ?</summary><p>Non. Toute réponse ou suggestion de l'IA reste soumise à la validation d'un collaborateur habilité avant toute application.</p></details>
+    <details class="faq-item"><summary>Puis-je tester la plateforme avant d'engager mon établissement ?</summary><p>Oui, une démonstration sur données fictives est disponible ; un pilote bancaire encadré peut être organisé après qualification du besoin.</p></details>
+  </div>
+</section>
+
+<section id="contact" class="alt">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="eyebrow">CONTACT</div>
+      <h2>Demander une démonstration ou un devis</h2>
+    </div>
+    <div class="contact-grid">
+      <div>
+        <div class="notice">Formulaire de démonstration : les informations saisies ne sont transmises à aucun système ici — aucune collecte réelle n'a lieu sur ce prototype.</div>
+        <form id="quoteForm" onsubmit="return submitQuote(event)">
+          <div class="form-field"><label>Nom de l'institution</label><input type="text" required placeholder="Ex. Banque Commerciale du Congo"/></div>
+          <div class="form-field"><label>Nom et fonction</label><input type="text" required placeholder="Ex. Directeur de la Conformité"/></div>
+          <div class="form-field"><label>Email professionnel</label><input type="email" required placeholder="vous@banque.cd"/></div>
+          <div class="form-field"><label>Pays</label><select><option>République démocratique du Congo</option><option>Autre pays (à étudier)</option></select></div>
+          <div class="form-field"><label>Message</label><textarea rows="3" placeholder="Votre besoin, votre périmètre, votre échéance…"></textarea></div>
+          <button type="submit" class="btn btn-primary">Envoyer la demande</button>
+          <div class="notice-sent" id="sentNotice">✓ Démonstration : votre message serait transmis à l'équipe commerciale CIP dans une version connectée.</div>
+        </form>
+      </div>
+      <div>
+        <div class="card" style="margin-bottom:18px;">
+          <h3>Siège — premier marché</h3>
+          <p style="color:var(--muted);font-size:13.5px;">Kinshasa, République démocratique du Congo<br/>Fuseau horaire par défaut : Afrique/Kinshasa (UTC+1)</p>
+        </div>
+        <div class="card">
+          <h3>Espace professionnel</h3>
+          <p style="color:var(--muted);font-size:13.5px;margin-bottom:14px;">Les utilisateurs habilités d'une banque cliente accèdent à l'application complète depuis cet espace dédié, totalement isolé du site public.</p>
+          <a class="btn btn-ghost" href="#" onclick="openSpace(event)">Se connecter à l'espace professionnel →</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <div class="logo" style="color:#fff;">CIP<span>.</span></div>
+        <p style="color:#A9B8D1;font-size:13px;margin-top:10px;max-width:280px;">Compliance Intelligence Platform — éditeur de solutions RegTech bancaires, premier marché : République démocratique du Congo.</p>
+        <span class="country-flag">🇨🇩 Premier pack réglementaire : RDC</span>
+      </div>
+      <div><h5>Produit</h5><a href="#modules">Modules</a><a href="#institutions">Solutions</a><a href="#securite">Sécurité</a><a href="#tarifs">Tarifs</a></div>
+      <div><h5>Ressources</h5><a href="#demo">Démonstration</a><a href="#faq">Assistance</a><a href="#actualites">Actualités</a></div>
+      <div><h5>Entreprise</h5><a href="#contact">Contact</a><a href="#" onclick="openSpace(event)">Espace professionnel</a></div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 CIP — Compliance Intelligence Platform. Site de démonstration.</span>
+      <span>Identité, tarifs et contenus illustratifs — non contractuels.</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+function submitQuote(e){
+  e.preventDefault();
+  document.getElementById('sentNotice').style.display='block';
+  e.target.reset();
+  return false;
+}
+function openSpace(e){
+  e.preventDefault();
+  window.open('https://claude.ai/artifact/4RPpGxcpkbFgmNEJVHvyNW','_blank');
+}
+</script>
+</body>
+</html>

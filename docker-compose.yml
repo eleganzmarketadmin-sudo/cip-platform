@@ -1,0 +1,32 @@
+version: "3.9"
+
+# Déploiement de référence pour le développement et la recette (rubrique 64 —
+# "Private Cloud" ou "On-Premise"). Ajuster les identifiants, volumes et
+# réseaux selon la politique de sécurité de la banque avant toute recette
+# réelle (ne jamais utiliser ces identifiants de démonstration en production).
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cip
+      POSTGRES_PASSWORD: cip
+      POSTGRES_DB: cip
+    volumes:
+      - cip_db_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  api:
+    build: ./api
+    restart: unless-stopped
+    depends_on:
+      - db
+    environment:
+      CIP_DATABASE_URL: postgresql://cip:cip@db:5432/cip
+      CIP_JWT_SECRET: "CHANGE_ME_IN_PRODUCTION"
+    ports:
+      - "8000:8000"
+
+volumes:
+  cip_db_data:
