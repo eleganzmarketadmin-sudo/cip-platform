@@ -28,6 +28,19 @@ DEMO_PASSWORD = "ChangeMoi!2026"
 # juriste sur source primaire (bcc.cd, cenaref.cd, Journal Officiel de la RDC)
 # avant tout usage de conformité réel.
 #
+# Références supprimées/renommées entre deux versions de ce pack : une
+# référence est la clé d'upsert (voir run() ci-dessous), donc un changement de
+# son libellé exact crée un doublon (ancienne ligne orpheline + nouvelle ligne
+# corrigée) plutôt qu'une mise à jour en place. Ces anciennes lignes sont
+# supprimées explicitement au démarrage, avec traçabilité dans les logs —
+# jamais silencieusement (rubrique 53), mais la suppression se justifie ici
+# car ce sont des erreurs de référence du pack lui-même, pas des données
+# métier d'une institution cliente.
+SUPERSEDED_REFERENCES = [
+    "Décret n°08/20 (ou n°08/007 selon les sources)",  # remplacée par "Décret n°08/20" (date confirmée)
+    "Arrêté ministériel n°137/CAB/ME/MIN/JGS/2024",  # retirée — non confirmée, voir plus bas
+]
+
 # Mise à jour du 14/12/2026 (2e passe de recherche) :
 #   - Date du décret CENAREF : confirmée à 24/09/2008 par trois sources
 #     indépendantes concordantes (mémoires de droit congolais citant les
@@ -373,9 +386,16 @@ def run() -> None:
         orphans = session.exec(
             select(RegulatoryText).where(RegulatoryText.pack == "CIP-REGPACK-CD-1.0")
         ).all()
-        stale = [t.reference for t in orphans if t.reference not in current_refs]
+        removed = []
+        for t in orphans:
+            if t.reference in SUPERSEDED_REFERENCES:
+                removed.append(t.reference)
+                session.delete(t)
+        stale = [t.reference for t in orphans if t.reference not in current_refs and t.reference not in SUPERSEDED_REFERENCES]
         session.commit()
         print(f"Pack réglementaire RDC : {inserted} texte(s) ajouté(s), {updated} mis à jour.")
+        if removed:
+            print(f"  Références obsolètes supprimées (remplacées par une version corrigée) : {removed}")
         if stale:
             print(f"  ATTENTION — références présentes en base mais retirées du code source (à vérifier manuellement) : {stale}")
 
