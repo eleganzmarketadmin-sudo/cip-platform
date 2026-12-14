@@ -338,22 +338,46 @@ REGULATORY_PACK = [
 def run() -> None:
     init_db()
     with Session(engine) as session:
-        # --- Pack réglementaire : inséré/mis à jour indépendamment du jeu de
-        # données de démonstration, car il ne dépend d'aucune institution.
-        existing_pack = session.exec(select(RegulatoryText).where(RegulatoryText.pack == "CIP-REGPACK-CD-1.0")).first()
+        # --- Pack réglementaire : upsert PAR RÉFÉRENCE (pas par bloc), pour que
+        # les corrections et ajouts d'une mise à jour ultérieure du code
+        # (nouvelle recherche, référence corrigée) soient appliqués même si le
+        # pack existait déjà en base — contrairement à une logique "skip si le
+        # pack existe", qui aurait figé les données au premier déploiement.
         regulatory_texts_by_ref = {}
-        if not existing_pack:
-            for entry in REGULATORY_PACK:
+        inserted, updated = 0, 0
+        for entry in REGULATORY_PACK:
+            existing_text = session.exec(
+                select(RegulatoryText).where(
+                    RegulatoryText.pack == "CIP-REGPACK-CD-1.0",
+                    RegulatoryText.reference == entry["reference"],
+                )
+            ).first()
+            if existing_text:
+                for key, value in entry.items():
+                    setattr(existing_text, key, value)
+                session.add(existing_text)
+                session.flush()
+                regulatory_texts_by_ref[entry["reference"]] = existing_text.id
+                updated += 1
+            else:
                 text = RegulatoryText(pack="CIP-REGPACK-CD-1.0", verifie_juridiquement=False, **entry)
                 session.add(text)
                 session.flush()
                 regulatory_texts_by_ref[entry["reference"]] = text.id
-            session.commit()
-            print(f"Pack réglementaire RDC chargé : {len(REGULATORY_PACK)} textes (sources publiques, non vérifiés juridiquement).")
-        else:
-            print("Le pack réglementaire existe déjà — rien à recharger.")
-            for text in session.exec(select(RegulatoryText).where(RegulatoryText.pack == "CIP-REGPACK-CD-1.0")).all():
-                regulatory_texts_by_ref[text.reference] = text.id
+                inserted += 1
+        # Références d'une version antérieure qui n'existent plus dans
+        # REGULATORY_PACK (ex. l'Arrêté 137 retiré car non confirmé) : on les
+        # laisse en base par prudence (rubrique 53 : ne jamais supprimer
+        # silencieusement une donnée métier) mais on les signale clairement.
+        current_refs = {e["reference"] for e in REGULATORY_PACK}
+        orphans = session.exec(
+            select(RegulatoryText).where(RegulatoryText.pack == "CIP-REGPACK-CD-1.0")
+        ).all()
+        stale = [t.reference for t in orphans if t.reference not in current_refs]
+        session.commit()
+        print(f"Pack réglementaire RDC : {inserted} texte(s) ajouté(s), {updated} mis à jour.")
+        if stale:
+            print(f"  ATTENTION — références présentes en base mais retirées du code source (à vérifier manuellement) : {stale}")
 
         existing = session.exec(select(Institution).where(Institution.name == "Banque Démonstration RDC")).first()
         if existing:
