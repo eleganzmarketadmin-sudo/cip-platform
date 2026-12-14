@@ -26,9 +26,23 @@ DEMO_PASSWORD = "ChangeMoi!2026"
 #
 # `verifie_juridiquement=False` partout : ce socle doit être confirmé par un
 # juriste sur source primaire (bcc.cd, cenaref.cd, Journal Officiel de la RDC)
-# avant tout usage de conformité réel. Deux sources divergent sur la date du
-# décret fondateur de la CENAREF (07/07/2008 vs 24/09/2008) — signalé tel quel
-# plutôt que tranché arbitrairement.
+# avant tout usage de conformité réel.
+#
+# Mise à jour du 14/12/2026 (2e passe de recherche) :
+#   - Date du décret CENAREF : confirmée à 24/09/2008 par trois sources
+#     indépendantes concordantes (mémoires de droit congolais citant les
+#     articles 5, 16 et 20 du décret) — l'ambiguïté précédemment signalée
+#     (07/07/2008) est levée, niveau_confiance="multi_sources".
+#   - La référence "Arrêté ministériel n°137/CAB/ME/MIN/JGS/2024" (ajoutée lors
+#     d'une recherche antérieure) N'A PAS PU être retrouvée lors de cette
+#     nouvelle recherche : la seule "Arrêté n°137" identifiable dans les
+#     recueils de législation congolaise concerne les allocations familiales
+#     (2018), sujet sans rapport. Cette référence est probablement erronée —
+#     elle est retirée du pack et remplacée par l'Arrêté n°015/CAB/MIN/
+#     FINANCES/2021, confirmé par un rapport de suivi GABAC, qui couvre un
+#     objet proche (coordination de la réponse nationale aux risques BC/FT).
+#     Voir le rapport final transmis à l'utilisateur : texte à faire
+#     confirmer/transmettre manuellement si le texte de 2024 existe réellement.
 REGULATORY_PACK = [
     dict(
         reference="Loi n°04/016",
@@ -45,6 +59,7 @@ REGULATORY_PACK = [
             "reste pertinent pour comprendre certains textes d'application encore cités (instructions BCC)."
         ),
         lien_source="https://www.droitcongolais.info/EN/files/322.07.04-Loi-du-19-juillet-2004_Blanchimet-des-capitaux.pdf",
+        niveau_confiance="source_unique",
     ),
     dict(
         reference="Loi n°22/068",
@@ -62,6 +77,7 @@ REGULATORY_PACK = [
             "la coopération de la CENAREF avec les autorités d'enquête."
         ),
         lien_source="https://www.financialafrik.com/2023/10/04/tribune-la-nouvelle-dynamique-de-lutte-contre-la-criminalite-financiere-en-rdc/",
+        niveau_confiance="multi_sources",
     ),
     dict(
         reference="Loi n°22/069",
@@ -73,6 +89,7 @@ REGULATORY_PACK = [
         thematique="prudentiel",
         resume="Cadre légal de l'agrément, de l'activité et du contrôle des établissements de crédit en RDC, remplaçant l'ancienne loi n°003/2002 du 2 février 2002 sur le même objet.",
         lien_source="https://doaj.org/article/786d0826f253416685ab63e19935f26a",
+        niveau_confiance="multi_sources",
     ),
     dict(
         reference="Loi n°25/61 (Loi Katuala)",
@@ -89,22 +106,26 @@ REGULATORY_PACK = [
             "directs étrangers dans le secteur bancaire congolais."
         ),
         lien_source="https://fr.allafrica.com/stories/202602050527.html",
+        niveau_confiance="source_unique",
     ),
     dict(
-        reference="Décret n°08/20 (ou n°08/007 selon les sources)",
-        titre="Décret portant organisation et fonctionnement de la Cellule Nationale des Renseignements Financiers (CENAREF)",
+        reference="Décret n°08/20",
+        titre="Décret du 24 septembre 2008 portant organisation et fonctionnement de la Cellule Nationale des Renseignements Financiers (CENAREF)",
         type_texte="décret",
         autorite="Ministère des Finances",
-        date_publication="2008 (date exacte à confirmer : le 07/07/2008 ou le 24/09/2008 selon les sources consultées)",
+        date_publication="2008-09-24",
         statut="en_vigueur",
         thematique="CENAREF",
         resume=(
             "Institue la CENAREF comme service public à caractère administratif et technique, doté de la "
             "personnalité juridique, chargé de la collecte, l'analyse et le traitement des déclarations de "
-            "soupçon. ATTENTION : les sources publiques trouvées se contredisent sur la date exacte du "
-            "décret — à vérifier impérativement auprès du Journal Officiel avant tout usage réglementaire."
+            "soupçon ; place la CENAREF sous la tutelle du ministre des Finances (art. 27) et organise son "
+            "conseil et son secrétariat exécutif (titre III). Date confirmée par recoupement de plusieurs "
+            "sources de doctrine congolaise citant les articles 5, 16 et 20 du décret — l'ambiguïté "
+            "précédemment signalée (une source évoquait le 07/07/2008) est levée."
         ),
         lien_source="https://www.memoireonline.com/10/19/11076/m_De-prevention--la-detection-et-repression-des-actes-constitutifs-de-blanchiment-de-capitaux-en19.html",
+        niveau_confiance="multi_sources",
     ),
     dict(
         reference="Instruction BCC n°15",
@@ -116,6 +137,7 @@ REGULATORY_PACK = [
         thematique="LBC/FTP",
         resume="Normes prudentielles LBC/FT applicables aux établissements de crédit et sociétés financières ; impose un questionnaire annuel de conformité LBC/FT couvrant la cartographie des risques, le filtrage des sanctions financières ciblées et un reporting statistique mensuel.",
         lien_source="https://regalert.today/document/8dacb7c4-0463-4747-93f7-05a4ddab9fab",
+        niveau_confiance="multi_sources",
     ),
     dict(
         reference="Instruction BCC n°15 bis",
@@ -127,6 +149,7 @@ REGULATORY_PACK = [
         thematique="LBC/FTP",
         resume="Encadre les dérogations à l'interdiction de principe des opérations en espèces ou au porteur d'un montant égal ou supérieur à l'équivalent de 10 000 USD, avec obligation de diligence renforcée et de déclaration à la CENAREF pour les opérations dérogatoires autorisées.",
         lien_source="https://regalert.today/document/65b4284f-58da-45f2-88dc-cd7107242306/text",
+        niveau_confiance="multi_sources",
     ),
     dict(
         reference="Instruction administrative BCC n°007",
@@ -138,6 +161,7 @@ REGULATORY_PACK = [
         thematique="change",
         resume="Encadre l'activité des bureaux de change manuel ; objet de campagnes de vulgarisation locales (ex. Matadi) aux côtés des instructions n°15 et 15 bis sur la LBC/FT.",
         lien_source="https://acp.cd/economie/matadi-lancement-de-la-campagne-de-vulgarisation-sur-le-blanchiment-des-capitaux/",
+        niveau_confiance="source_unique",
     ),
     dict(
         reference="Instruction BCC n°18",
@@ -149,6 +173,7 @@ REGULATORY_PACK = [
         thematique="prudentiel",
         resume="Fixe les conditions d'agrément et de gouvernance des établissements de crédit, pertinente pour la vérification de l'habilitation de tout opérateur financier (cf. mises en garde BCC contre les applications de crédit non agréées).",
         lien_source="https://regalert.today/document/f2b585ee-a710-4e5c-89e1-f9cedf63336b/text",
+        niveau_confiance="source_unique",
     ),
     dict(
         reference="Instruction BCC n°62",
@@ -160,6 +185,7 @@ REGULATORY_PACK = [
         thematique="supervision",
         resume="Encadre le transport physique de fonds et valeurs — pertinent pour la surveillance des flux de cash à haut risque de blanchiment.",
         lien_source="https://regalert.today/topics/disclosure/CD",
+        niveau_confiance="multi_sources",
     ),
     dict(
         reference="Stratégie Nationale LBC/FTP 2024-2026",
@@ -171,17 +197,91 @@ REGULATORY_PACK = [
         thematique="LBC/FTP",
         resume="Document-cadre consolidant les politiques nationales de LBC/FTP en fonction des risques identifiés ; mis en œuvre avec l'appui du COLUB (Comité de Lutte contre le Blanchiment, créé en 2008) sous l'autorité du CILB.",
         lien_source="https://www.fatf-gafi.org/content/dam/fatf-gafi/fsrb-fur/drc-fur-2024.pdf.coredownload.inline.pdf",
+        niveau_confiance="source_unique",
     ),
     dict(
-        reference="Arrêté ministériel n°137/CAB/ME/MIN/JGS/2024",
-        titre="Arrêté du 7 février 2024 relatif à l'organisation des services publics concourant à la LBC/FTP",
+        reference="Arrêté n°015/CAB/MIN/FINANCES/2021",
+        titre="Arrêté du 9 août 2021 portant création et organisation d'un comité en matière de LBC/FTP",
         type_texte="arrêté",
         autorite="Ministère des Finances",
-        date_publication="2024-02-07",
+        date_publication="2021-08-09",
         statut="en_vigueur",
         thematique="LBC/FTP",
-        resume="Précise les attributions, l'organisation et la coordination des services d'enquête, de poursuite et des services publics concourant à la LBC/FTP.",
-        lien_source="https://www.fatf-gafi.org/content/dam/fatf-gafi/fsrb-fur/drc-fur-2024.pdf.coredownload.inline.pdf",
+        resume=(
+            "Texte antérieur à la loi n°22/068, cité par un rapport de suivi GABAC comme la seule base "
+            "existante, avant cette loi, pour désigner une autorité de coordination de la réponse nationale "
+            "aux risques BC/FT — le même rapport note que la RDC n'a toujours pas produit de texte "
+            "d'application spécifique de l'article 20 alinéa 2 de la loi n°22/068 sur ce point précis."
+        ),
+        lien_source="https://fatf-gafi.org/content/dam/fatf-gafi/fsrb-fur/GABAC-2eme-RAP-RDC.pdf.coredownload.pdf",
+        niveau_confiance="source_unique",
+    ),
+    dict(
+        reference="Loi n°06/014",
+        titre="Loi du 12 juin 2006 autorisant la ratification de la Convention des Nations Unies contre la corruption",
+        type_texte="loi",
+        autorite="Assemblée Nationale",
+        date_publication="2006-06-12",
+        statut="en_vigueur",
+        thematique="anti-corruption",
+        resume="Ratifie pour la RDC la Convention des Nations Unies contre la corruption (UNCAC) — base du cadre international auquel se rattache la lutte anti-corruption congolaise, pertinente pour les diligences KYC liées aux personnes politiquement exposées (PPE).",
+        lien_source="https://info.anti-corruption.org/wp-content/uploads/2026/02/DRC-High-Level-Statement.pdf",
+        niveau_confiance="source_unique",
+    ),
+    dict(
+        reference="Loi n°16/029",
+        titre="Loi du 8 novembre 2016 autorisant la ratification de la Convention de l'Union Africaine sur la prévention et la lutte contre la corruption",
+        type_texte="loi",
+        autorite="Assemblée Nationale",
+        date_publication="2016-11-08",
+        statut="en_vigueur",
+        thematique="anti-corruption",
+        resume="Ratifie pour la RDC la convention de l'Union Africaine sur la prévention et la lutte contre la corruption, complétant le cadre international de référence (UNCAC + convention UA).",
+        lien_source="https://info.anti-corruption.org/wp-content/uploads/2026/02/DRC-High-Level-Statement.pdf",
+        niveau_confiance="source_unique",
+    ),
+    dict(
+        reference="Projet de loi anti-corruption (RDC)",
+        titre="Projet de loi portant lutte contre la corruption — en cours d'adoption",
+        type_texte="loi",
+        autorite="Assemblée Nationale",
+        date_publication="Adopté en Conseil des ministres le 26/06/2026 ; déclaré recevable par l'Assemblée Nationale le 28/09/2026",
+        statut="projet_de_loi",
+        thematique="anti-corruption",
+        resume=(
+            "PAS ENCORE EN VIGUEUR à la date de cette compilation (14/12/2026) : simple projet de loi, porté "
+            "par le ministère de la Justice et l'Agence de Prévention et de Lutte contre la Corruption (APLC), "
+            "actuellement en examen à l'Assemblée Nationale. Couvrirait notamment la prévention et la "
+            "transparence, les organes de lutte anti-corruption, les infractions et sanctions, la protection "
+            "des lanceurs d'alerte, la coopération internationale et le recouvrement des avoirs. À RE-VÉRIFIER "
+            "PÉRIODIQUEMENT : son adoption définitive changerait significativement le cadre de conformité."
+        ),
+        lien_source="https://actualite.cd/2026/09/29/lassemblee-nationale-declare-recevable-le-projet-de-loi-portant-lutte-contre-la",
+        niveau_confiance="multi_sources",
+    ),
+    dict(
+        reference="Instruction BCC n°53",
+        titre="Instruction sur les conditions d'agrément des sociétés de financement, leurs dirigeants et modifications de leur statut",
+        type_texte="instruction_bcc",
+        autorite="BCC",
+        date_publication="2023-08-15",
+        statut="en_vigueur",
+        thematique="prudentiel",
+        resume="Fixe les conditions d'agrément et de gouvernance des sociétés de financement (hors établissements de crédit stricto sensu) — pertinente pour la vérification d'habilitation de ce type d'acteur financier dans le cadre KYC fournisseurs/partenaires.",
+        lien_source="https://regalert.today/document/5b2da814-7f47-40f5-9de5-ebbe4672c7e5",
+        niveau_confiance="source_unique",
+    ),
+    dict(
+        reference="Instruction BCC n°61",
+        titre="Instruction relative aux bureaux d'information sur le crédit — conditions d'agrément et d'autorisation préalable",
+        type_texte="instruction_bcc",
+        autorite="BCC",
+        date_publication="2025-05-27",
+        statut="en_vigueur",
+        thematique="prudentiel",
+        resume="Encadre l'agrément des bureaux d'information sur le crédit (centrales de risques privées) en RDC — pertinent pour tout usage de données de solvabilité externes dans les processus KYC/octroi de crédit.",
+        lien_source="https://regalert.today/topics/aml/CD",
+        niveau_confiance="source_unique",
     ),
     dict(
         reference="Réforme BCC — interdiction cash devises",
@@ -192,13 +292,16 @@ REGULATORY_PACK = [
         statut="à_venir",
         thematique="change",
         resume=(
-            "Réforme annoncée par le gouverneur de la BCC : à compter du 9 avril 2027, les paiements en "
-            "espèces en devises étrangères pour l'achat de biens et services seront interdits (paiements en "
-            "francs congolais, virements, cartes et mobile money restant autorisés). Présentée comme un "
-            "levier de traçabilité s'inscrivant dans la modernisation du dispositif LBC/FT. À surveiller de "
-            "près : échéance encore future au moment de cette compilation."
+            "Réforme issue d'une résolution du Comité de Politique Monétaire (CPM) de la BCC, annoncée par le "
+            "gouverneur André Wameso : à compter du 9 avril 2027, les paiements en espèces en devises "
+            "étrangères pour l'achat de biens et services seront interdits (paiements en francs congolais, "
+            "virements, cartes bancaires, terminaux de paiement et mobile money restant autorisés). La "
+            "détention privée de devises, en espèces ou sur compte, n'est pas remise en cause. Présentée "
+            "comme une mesure de traçabilité des flux et de lutte contre le blanchiment. À surveiller de "
+            "près : échéance encore future au moment de cette compilation (14/12/2026)."
         ),
         lien_source="https://www.capmad.com/article/rdc-la-banque-centrale-cale-au-9-avril-2027-linterdiction-des-paiements-cash-en-devises-et-met-les-banques-en-ordre-de-bataille",
+        niveau_confiance="multi_sources",
     ),
     dict(
         reference="GABAC/GAFI — Évaluation mutuelle RDC",
@@ -215,6 +318,7 @@ REGULATORY_PACK = [
             "désignant l'autorité de coordination de la réponse nationale aux risques (art. 20 al. 2)."
         ),
         lien_source="https://www.fatf-gafi.org/en/countries/detail/Democratic-Republic-of-Congo.html",
+        niveau_confiance="multi_sources",
     ),
     dict(
         reference="CENAREF — Admission au Groupe Egmont",
@@ -226,6 +330,7 @@ REGULATORY_PACK = [
         thematique="CENAREF",
         resume="La CENAREF a été admise au Groupe Egmont (réseau mondial des cellules de renseignement financier) lors de la plénière du 8 juillet 2026, lui permettant d'échanger des renseignements financiers de manière sécurisée avec plus de 170 cellules homologues dans le monde.",
         lien_source="https://www.capmad.com/article/la-cenaref-de-rdc-admise-au-groupe-egmont-pour-intensifier-la-lutte-contre-les-flux-financiers-illicites",
+        niveau_confiance="multi_sources",
     ),
 ]
 

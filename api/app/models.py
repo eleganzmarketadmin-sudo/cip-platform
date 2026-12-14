@@ -114,15 +114,28 @@ class RegulatoryText(SQLModel, table=True):
     date_publication: Optional[str] = None
     statut: str = Field(
         default="en_vigueur",
-        description="en_vigueur | abrogé | à_venir | suivi_international",
+        description="en_vigueur | abrogé | à_venir | suivi_international | projet_de_loi",
     )
     resume: str = Field(description="Résumé reformulé — jamais une reproduction verbatim du texte")
     lien_source: Optional[str] = None
     thematique: str = Field(
-        description="LBC/FTP | KYC | prudentiel | change | CENAREF | supervision"
+        description="LBC/FTP | KYC | prudentiel | change | CENAREF | supervision | anti-corruption | cadre_international"
     )
     verifie_juridiquement: bool = Field(
         default=False,
         description="Reste False tant qu'un juriste n'a pas confirmé la référence sur source officielle primaire",
+    )
+    niveau_confiance: str = Field(
+        default="source_unique",
+        description=(
+            "multi_sources (référence confirmée par au moins deux sources indépendantes) | "
+            "source_unique (une seule source trouvée) | non_confirme (référence non retrouvée "
+            "lors des recherches, conservée uniquement pour mémoire et à faire confirmer par "
+            "l'institution — voir /regulatory-pack/textes-manquants)"
+        ),
+    )
+    texte_integral_disponible: bool = Field(
+        default=False,
+        description="True si le texte intégral (pas seulement un résumé) a pu être chargé dans la bibliothèque documentaire",
     )
     created_at: datetime = Field(default_factory=datetime.utcnow)

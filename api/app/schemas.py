@@ -82,3 +82,13 @@ class RegulatoryTextOut(BaseModel):
     lien_source: Optional[str]
     thematique: str
     verifie_juridiquement: bool
+    niveau_confiance: str
+    texte_integral_disponible: bool
+
+
+class RegulatoryTextDependencies(BaseModel):
+    """Dépendances d'un texte réglementaire : obligations internes qui en découlent
+    (rubrique 17), restreintes à l'institution de l'utilisateur authentifié."""
+
+    texte: RegulatoryTextOut
+    obligations: list  # list[ObligationOut], déclaré en list souple pour éviter un cycle d'import

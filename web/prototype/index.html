@@ -135,10 +135,10 @@ const todayISO = () => new Date().toISOString().slice(0,10);
 // liste complète des 15 textes sourcés). OB-005/006 restent des exemples
 // illustratifs non encore rattachés à une source vérifiée.
 const OBLIGATIONS_SEED = [
-  {id:"OB-001",texte:"Mise en œuvre du questionnaire annuel de conformité LBC/FT (Instruction BCC n°15)",autorite:"BCC",article:"Instruction n°15",datePub:"2023-09-05",dateEntree:"2023-09-05",direction:"LBC/FTP",responsable:"R. Mukendi",frequence:"Annuelle",echeance:"2026-06-01",criticite:"Élevée",statut:"Conforme",preuve:"Questionnaire 2026 transmis à la BCC",sourceLien:"https://regalert.today/document/8dacb7c4-0463-4747-93f7-05a4ddab9fab"},
-  {id:"OB-002",texte:"Respect du seuil de USD 10 000 sur les opérations en espèces ou au porteur",autorite:"BCC",article:"Instruction n°15 bis",datePub:"2023-09-05",dateEntree:"2023-09-05",direction:"LBC/FTP",responsable:"J. Tshisekedi",frequence:"Continue",echeance:"2026-01-15",criticite:"Élevée",statut:"Non conforme",preuve:"—",sourceLien:"https://regalert.today/document/65b4284f-58da-45f2-88dc-cd7107242306/text"},
-  {id:"OB-003",texte:"Mise à jour de l'évaluation nationale des risques BC/FT (art. 20 Loi n°22/068)",autorite:"Assemblée Nationale",article:"Art. 20",datePub:"2022-12-27",dateEntree:"2022-12-27",direction:"Conformité réglementaire",responsable:"P. Kalala",frequence:"Continue",echeance:"2026-01-05",criticite:"Moyenne",statut:"En retard",preuve:"Rapport M-1 soumis",sourceLien:"https://www.financialafrik.com/2023/10/04/tribune-la-nouvelle-dynamique-de-lutte-contre-la-criminalite-financiere-en-rdc/"},
-  {id:"OB-004",texte:"Anticipation de l'interdiction des paiements cash en devises étrangères (échéance 09/04/2027)",autorite:"BCC",article:"Réforme BCC 2027",datePub:"2026-11-25",dateEntree:"2027-04-09",direction:"Conformité réglementaire",responsable:"D. Ilunga",frequence:"Ponctuelle",echeance:"2027-04-09",criticite:"Moyenne",statut:"En analyse",preuve:"—",sourceLien:"https://www.capmad.com/article/rdc-la-banque-centrale-cale-au-9-avril-2027-linterdiction-des-paiements-cash-en-devises-et-met-les-banques-en-ordre-de-bataille"},
+  {id:"OB-001",texte:"Mise en œuvre du questionnaire annuel de conformité LBC/FT (Instruction BCC n°15)",autorite:"BCC",article:"Instruction n°15",datePub:"2023-09-05",dateEntree:"2023-09-05",direction:"LBC/FTP",responsable:"R. Mukendi",frequence:"Annuelle",echeance:"2026-06-01",criticite:"Élevée",statut:"Conforme",preuve:"Questionnaire 2026 transmis à la BCC",sourceLien:"https://regalert.today/document/8dacb7c4-0463-4747-93f7-05a4ddab9fab",texteRef:"Instruction BCC n°15"},
+  {id:"OB-002",texte:"Respect du seuil de USD 10 000 sur les opérations en espèces ou au porteur",autorite:"BCC",article:"Instruction n°15 bis",datePub:"2023-09-05",dateEntree:"2023-09-05",direction:"LBC/FTP",responsable:"J. Tshisekedi",frequence:"Continue",echeance:"2026-01-15",criticite:"Élevée",statut:"Non conforme",preuve:"—",sourceLien:"https://regalert.today/document/65b4284f-58da-45f2-88dc-cd7107242306/text",texteRef:"Instruction BCC n°15 bis"},
+  {id:"OB-003",texte:"Mise à jour de l'évaluation nationale des risques BC/FT (art. 20 Loi n°22/068)",autorite:"Assemblée Nationale",article:"Art. 20",datePub:"2022-12-27",dateEntree:"2022-12-27",direction:"Conformité réglementaire",responsable:"P. Kalala",frequence:"Continue",echeance:"2026-01-05",criticite:"Moyenne",statut:"En retard",preuve:"Rapport M-1 soumis",sourceLien:"https://www.financialafrik.com/2023/10/04/tribune-la-nouvelle-dynamique-de-lutte-contre-la-criminalite-financiere-en-rdc/",texteRef:"Loi n°22/068"},
+  {id:"OB-004",texte:"Anticipation de l'interdiction des paiements cash en devises étrangères (échéance 09/04/2027)",autorite:"BCC",article:"Réforme BCC 2027",datePub:"2026-11-25",dateEntree:"2027-04-09",direction:"Conformité réglementaire",responsable:"D. Ilunga",frequence:"Ponctuelle",echeance:"2027-04-09",criticite:"Moyenne",statut:"En analyse",preuve:"—",sourceLien:"https://www.capmad.com/article/rdc-la-banque-centrale-cale-au-9-avril-2027-linterdiction-des-paiements-cash-en-devises-et-met-les-banques-en-ordre-de-bataille",texteRef:"Réforme BCC — interdiction cash devises"},
   {id:"OB-005",texte:"Instruction CENAREF — délai de transmission DOS",autorite:"CENAREF",article:"Art. 8",datePub:"2021-05-14",dateEntree:"2021-06-01",direction:"LBC/FTP",responsable:"J. Tshisekedi",frequence:"Continue",echeance:"2026-02-10",criticite:"Élevée",statut:"Conforme",preuve:"SLA interne 48h",sourceLien:null},
   {id:"OB-006",texte:"Protection des consommateurs — transparence tarifaire",autorite:"BCC",article:"Art. 15",datePub:"2023-09-01",dateEntree:"2024-01-01",direction:"Conformité réglementaire",responsable:"P. Kalala",frequence:"Semestrielle",echeance:"2026-07-01",criticite:"Faible",statut:"Conforme",preuve:"Grille tarifaire publiée",sourceLien:null},
 ];
@@ -224,11 +224,48 @@ const REGWATCH_SEED = [
   {date:"2026-07-08",source:"CENAREF",titre:"Admission de la CENAREF au Groupe Egmont",impact:"Échanges facilités avec 170+ cellules de renseignement financier",lien:"https://www.capmad.com/article/la-cenaref-de-rdc-admise-au-groupe-egmont-pour-intensifier-la-lutte-contre-les-flux-financiers-illicites",verifie:false},
   {date:"2025-12-30",source:"Assemblée Nationale",titre:"Loi n°25/61 « Loi Katuala » — réforme du cadre prudentiel bancaire",impact:"Assouplissement des exigences d'actionnariat — à répercuter en gouvernance",lien:"https://fr.allafrica.com/stories/202602050527.html",verifie:false},
   {date:"2025-10-29",source:"BCC",titre:"Instruction n°62 — transport physique de fonds et valeurs",impact:"Vérifier le dispositif de surveillance des flux de cash",lien:"https://regalert.today/topics/disclosure/CD",verifie:false},
-  {date:"2024-02-07",source:"Ministère des Finances",titre:"Arrêté n°137/CAB/ME/MIN/JGS/2024 — organisation des services LBC/FTP",impact:"Coordination des autorités d'enquête et de poursuite",lien:"https://www.fatf-gafi.org/content/dam/fatf-gafi/fsrb-fur/drc-fur-2024.pdf.coredownload.inline.pdf",verifie:false},
+  {date:"2026-09-28",source:"Assemblée Nationale",titre:"Projet de loi anti-corruption — déclaré recevable (pas encore en vigueur)",impact:"À suivre : changerait le cadre de conformité anti-corruption/KYC-PPE s'il est adopté",lien:"https://actualite.cd/2026/09/29/lassemblee-nationale-declare-recevable-le-projet-de-loi-portant-lutte-contre-la",verifie:false},
+  {date:"2021-08-09",source:"Ministère des Finances",titre:"Arrêté n°015/CAB/MIN/FINANCES/2021 — comité de coordination LBC/FTP",impact:"Seule base identifiée à ce jour pour l'autorité de coordination de l'art. 20 al. 2 de la loi n°22/068",lien:"https://fatf-gafi.org/content/dam/fatf-gafi/fsrb-fur/GABAC-2eme-RAP-RDC.pdf.coredownload.pdf",verifie:false},
   {date:"2023-12-27",source:"Ministère des Finances",titre:"Stratégie Nationale LBC/FTP et Master Plan 2024-2026",impact:"Référentiel national à aligner avec le dispositif interne",lien:"https://www.fatf-gafi.org/content/dam/fatf-gafi/fsrb-fur/drc-fur-2024.pdf.coredownload.inline.pdf",verifie:false},
   {date:"2023-09-05",source:"BCC",titre:"Instruction n°15 bis (Modif. n°4) — seuil USD 10 000 espèces/au porteur",impact:"Contrôler les dérogations et la déclaration CENAREF associée",lien:"https://regalert.today/document/65b4284f-58da-45f2-88dc-cd7107242306/text",verifie:false},
   {date:"2022-12-27",source:"Assemblée Nationale",titre:"Loi n°22/068 — LBC/FTP et prolifération des armes de destruction massive",impact:"Texte-cadre actuellement en vigueur — base du registre des obligations",lien:"https://www.financialafrik.com/2023/10/04/tribune-la-nouvelle-dynamique-de-lutte-contre-la-criminalite-financiere-en-rdc/",verifie:false},
   {date:"2021-04",source:"GAFI/GABAC",titre:"Rapport d'évaluation mutuelle RDC — RDC en liste grise depuis le 21/10/2022",impact:"Suivi des recommandations du GAFI à intégrer au plan de contrôle",lien:"https://www.fatf-gafi.org/en/countries/detail/Democratic-Republic-of-Congo.html",verifie:false},
+];
+
+// Pack réglementaire complet RDC — reflète app/seed.py (backend), 2e passe de
+// recherche du 14/12/2026. niveauConfiance : "multi_sources" (confirmé par ≥2
+// sources indépendantes) | "source_unique" | "non_confirme" (texte cité dans
+// une version antérieure de ce travail mais non retrouvé — à transmettre).
+const REGPACK_SEED = [
+  {reference:"Loi n°04/016",titre:"Loi du 19 juillet 2004 — LBC/FT (historique)",type:"loi",statut:"abrogé",thematique:"LBC/FTP",niveauConfiance:"source_unique",resume:"Premier cadre légal congolais de LBC/FT, très largement remplacé par la loi n°22/068 de 2022.",lien:"https://www.droitcongolais.info/EN/files/322.07.04-Loi-du-19-juillet-2004_Blanchimet-des-capitaux.pdf"},
+  {reference:"Loi n°22/068",titre:"Loi du 27 décembre 2022 — LBC/FTP et prolifération",type:"loi",statut:"en_vigueur",thematique:"LBC/FTP",niveauConfiance:"multi_sources",resume:"Texte-cadre actuel : structures de lutte, enquêtes et poursuites, coopération internationale (art. 20 : évaluation nationale des risques ; art. 101 : coopération CENAREF).",lien:"https://www.financialafrik.com/2023/10/04/tribune-la-nouvelle-dynamique-de-lutte-contre-la-criminalite-financiere-en-rdc/"},
+  {reference:"Loi n°22/069",titre:"Loi du 27 décembre 2022 — activité et contrôle des établissements de crédit",type:"loi",statut:"en_vigueur",thematique:"prudentiel",niveauConfiance:"multi_sources",resume:"Remplace la loi n°003/2002 sur l'agrément, l'activité et le contrôle des établissements de crédit.",lien:"https://doaj.org/article/786d0826f253416685ab63e19935f26a"},
+  {reference:"Loi n°25/61 (Loi Katuala)",titre:"Loi du 30 décembre 2025 — réforme du cadre prudentiel bancaire",type:"loi",statut:"en_vigueur",thematique:"prudentiel",niveauConfiance:"source_unique",resume:"Assouplit les exigences d'actionnariat (suppression du quota de 15 %) pour faciliter les IDE dans le secteur bancaire.",lien:"https://fr.allafrica.com/stories/202602050527.html"},
+  {reference:"Décret n°08/20",titre:"Décret du 24 septembre 2008 — organisation CENAREF",type:"décret",statut:"en_vigueur",thematique:"CENAREF",niveauConfiance:"multi_sources",resume:"Institue la CENAREF (personnalité juridique, tutelle du ministre des Finances). Date confirmée par recoupement — une ambiguïté antérieure (07/07/2008) est levée.",lien:"https://www.memoireonline.com/10/19/11076/m_De-prevention--la-detection-et-repression-des-actes-constitutifs-de-blanchiment-de-capitaux-en19.html"},
+  {reference:"Instruction BCC n°15",titre:"Normes LBC/FTP aux établissements de crédit (modif. n°3, sept. 2023)",type:"instruction_bcc",statut:"en_vigueur",thematique:"LBC/FTP",niveauConfiance:"multi_sources",resume:"Impose un questionnaire annuel de conformité LBC/FT : cartographie des risques, filtrage des sanctions, reporting statistique mensuel.",lien:"https://regalert.today/document/8dacb7c4-0463-4747-93f7-05a4ddab9fab"},
+  {reference:"Instruction BCC n°15 bis",titre:"Dérogation au seuil USD 10 000 espèces/au porteur (modif. n°4)",type:"instruction_bcc",statut:"en_vigueur",thematique:"LBC/FTP",niveauConfiance:"multi_sources",resume:"Encadre les dérogations au seuil, avec diligence renforcée et déclaration CENAREF.",lien:"https://regalert.today/document/65b4284f-58da-45f2-88dc-cd7107242306/text"},
+  {reference:"Instruction administrative BCC n°007",titre:"Activité de change manuel",type:"instruction_bcc",statut:"en_vigueur",thematique:"change",niveauConfiance:"source_unique",resume:"Encadre les bureaux de change manuel.",lien:"https://acp.cd/economie/matadi-lancement-de-la-campagne-de-vulgarisation-sur-le-blanchiment-des-capitaux/"},
+  {reference:"Instruction BCC n°18",titre:"Conditions d'agrément des établissements de crédit",type:"instruction_bcc",statut:"en_vigueur",thematique:"prudentiel",niveauConfiance:"source_unique",resume:"Fixe les conditions d'agrément et de gouvernance des établissements de crédit.",lien:"https://regalert.today/document/f2b585ee-a710-4e5c-89e1-f9cedf63336b/text"},
+  {reference:"Instruction BCC n°53",titre:"Agrément des sociétés de financement",type:"instruction_bcc",statut:"en_vigueur",thematique:"prudentiel",niveauConfiance:"source_unique",resume:"Conditions d'agrément et de gouvernance des sociétés de financement (hors établissements de crédit).",lien:"https://regalert.today/document/5b2da814-7f47-40f5-9de5-ebbe4672c7e5"},
+  {reference:"Instruction BCC n°61",titre:"Bureaux d'information sur le crédit",type:"instruction_bcc",statut:"en_vigueur",thematique:"prudentiel",niveauConfiance:"source_unique",resume:"Encadre l'agrément des bureaux d'information sur le crédit (centrales de risques privées).",lien:"https://regalert.today/topics/aml/CD"},
+  {reference:"Instruction BCC n°62",titre:"Transport physique de fonds et valeurs",type:"instruction_bcc",statut:"en_vigueur",thematique:"supervision",niveauConfiance:"multi_sources",resume:"Encadre le transport physique de fonds et valeurs — surveillance des flux de cash à risque.",lien:"https://regalert.today/topics/disclosure/CD"},
+  {reference:"Arrêté n°015/CAB/MIN/FINANCES/2021",titre:"Comité de coordination de la réponse nationale LBC/FTP",type:"arrêté",statut:"en_vigueur",thematique:"LBC/FTP",niveauConfiance:"source_unique",resume:"Seule base identifiée à ce jour pour l'autorité de coordination visée à l'art. 20 al. 2 de la loi n°22/068 — un rapport GABAC note qu'aucun texte d'application plus récent n'a été produit.",lien:"https://fatf-gafi.org/content/dam/fatf-gafi/fsrb-fur/GABAC-2eme-RAP-RDC.pdf.coredownload.pdf"},
+  {reference:"Stratégie Nationale LBC/FTP 2024-2026",titre:"Stratégie Nationale et Master Plan 2024-2026",type:"stratégie_nationale",statut:"en_vigueur",thematique:"LBC/FTP",niveauConfiance:"source_unique",resume:"Approuvée par lettre n°Réf.2839 CAB/MIN/FINANCES/BG/MMC/2023 du 27/12/2023 ; mise en œuvre via le COLUB.",lien:"https://www.fatf-gafi.org/content/dam/fatf-gafi/fsrb-fur/drc-fur-2024.pdf.coredownload.inline.pdf"},
+  {reference:"Réforme BCC — interdiction cash devises",titre:"Interdiction des paiements cash en devises (09/04/2027)",type:"instruction_bcc",statut:"à_venir",thematique:"change",niveauConfiance:"multi_sources",resume:"Résolution du Comité de Politique Monétaire (gouverneur André Wameso) : paiements cash en devises interdits dès le 9/04/2027, détention privée de devises non affectée.",lien:"https://www.capmad.com/article/rdc-la-banque-centrale-cale-au-9-avril-2027-linterdiction-des-paiements-cash-en-devises-et-met-les-banques-en-ordre-de-bataille"},
+  {reference:"Loi n°06/014",titre:"Ratification de la Convention des Nations Unies contre la corruption (UNCAC)",type:"loi",statut:"en_vigueur",thematique:"anti-corruption",niveauConfiance:"source_unique",resume:"Base du cadre international anti-corruption applicable en RDC — pertinent pour le KYC des personnes politiquement exposées.",lien:"https://info.anti-corruption.org/wp-content/uploads/2026/02/DRC-High-Level-Statement.pdf"},
+  {reference:"Loi n°16/029",titre:"Ratification de la Convention UA sur la prévention et la lutte contre la corruption",type:"loi",statut:"en_vigueur",thematique:"anti-corruption",niveauConfiance:"source_unique",resume:"Complète le cadre international de référence anti-corruption (UNCAC + convention UA).",lien:"https://info.anti-corruption.org/wp-content/uploads/2026/02/DRC-High-Level-Statement.pdf"},
+  {reference:"Projet de loi anti-corruption (RDC)",titre:"Projet de loi portant lutte contre la corruption — EN COURS D'ADOPTION",type:"loi",statut:"projet_de_loi",thematique:"anti-corruption",niveauConfiance:"multi_sources",resume:"PAS ENCORE EN VIGUEUR : adopté en Conseil des ministres le 26/06/2026, déclaré recevable par l'Assemblée Nationale le 28/09/2026. Porté par le ministère de la Justice et l'APLC. À re-vérifier périodiquement.",lien:"https://actualite.cd/2026/09/29/lassemblee-nationale-declare-recevable-le-projet-de-loi-portant-lutte-contre-la"},
+  {reference:"GABAC/GAFI — Évaluation mutuelle RDC",titre:"Rapport d'évaluation mutuelle (avril 2021) et suivis (2024)",type:"évaluation_internationale",statut:"suivi_international",thematique:"LBC/FTP",niveauConfiance:"multi_sources",resume:"RDC en liste grise GAFI depuis le 21/10/2022 ; progrès notés mais lacunes persistantes (ex. absence de texte d'application pour l'art. 20 al. 2).",lien:"https://www.fatf-gafi.org/en/countries/detail/Democratic-Republic-of-Congo.html"},
+  {reference:"CENAREF — Admission au Groupe Egmont",titre:"Admission officielle au Groupe Egmont (08/07/2026)",type:"évaluation_internationale",statut:"en_vigueur",thematique:"CENAREF",niveauConfiance:"multi_sources",resume:"Permet l'échange sécurisé de renseignements financiers avec 170+ cellules homologues.",lien:"https://www.capmad.com/article/la-cenaref-de-rdc-admise-au-groupe-egmont-pour-intensifier-la-lutte-contre-les-flux-financiers-illicites"},
+];
+// Texte cité dans une version antérieure de ce travail ("Arrêté ministériel
+// n°137/CAB/ME/MIN/JGS/2024 du 7 février 2024") et retiré du pack ci-dessus
+// car NON RETROUVÉ lors de cette 2e passe de recherche — la seule "Arrêté
+// n°137" identifiable dans les recueils de législation congolaise concerne les
+// allocations familiales (2018), sujet sans rapport. Référence probablement
+// erronée : à transmettre manuellement si ce texte existe réellement.
+const TEXTES_NON_CONFIRMES = [
+  {reference:"« Arrêté ministériel n°137/CAB/ME/MIN/JGS/2024 »",note:"Retiré du pack — non retrouvé lors de la 2e passe de recherche (14/12/2026). Remplacé provisoirement par l'Arrêté n°015/CAB/MIN/FINANCES/2021, confirmé celui-là. Si ce texte de 2024 existe réellement, merci de le transmettre (PDF ou référence Journal Officiel exacte)."},
 ];
 
 /* ============================= UTILITAIRES UI ============================= */
@@ -506,7 +543,9 @@ function Reglementaire(){
   const [showNew,setShowNew] = useState(false);
   const [form,setForm] = useState({texte:"",autorite:"BCC",article:"",direction:"Conformité réglementaire",responsable:"",echeance:"",criticite:"Moyenne"});
 
+  const [packSel,setPackSel] = useState(null);
   const tabs = [
+    {id:"pack",label:"Pack réglementaire RDC"},
     {id:"veille",label:"Veille réglementaire"},
     {id:"registre",label:"Registre des obligations"},
     {id:"reporting",label:"Reporting réglementaire"},
@@ -527,6 +566,51 @@ function Reglementaire(){
     <h1 className="page-title">03 — Département Conformité réglementaire</h1>
     <p className="page-desc">Transformer les textes et attentes du régulateur en obligations, responsables, échéances et preuves.</p>
     <Tabs tabs={tabs} active={tab} onChange={setTab}/>
+
+    {tab==="pack" && <div>
+      <StatusBanner level="dev"/>
+      <div className="card" style={{marginBottom:12,background:"#FFF7EC",border:"1px solid #F0DBA8"}}>
+        <div style={{fontSize:13,color:"#8A6400"}}>⚠ {REGPACK_SEED.length} textes compilés à partir de <b>sources publiques</b> — aucun n'est <b>vérifié juridiquement</b> sur source primaire (Journal Officiel RDC, bcc.cd, cenaref.cd). Le badge « Confiance » indique seulement si la référence a été recoupée par plusieurs sources indépendantes lors de la recherche, pas une validation juridique.</div>
+      </div>
+      {TEXTES_NON_CONFIRMES.length>0 && <div className="card" style={{marginBottom:12,background:"#FDECEC",border:"1px solid #F0B8B8"}}>
+        <div className="section-title" style={{color:"var(--red)"}}>Texte(s) à transmettre manuellement ({TEXTES_NON_CONFIRMES.length})</div>
+        {TEXTES_NON_CONFIRMES.map((t,i)=>(
+          <div key={i} style={{fontSize:13,marginBottom:6}}><b>{t.reference}</b> — {t.note}</div>
+        ))}
+      </div>}
+      <div className="card">
+        <div className="section-title">Textes du pack (cliquer une ligne pour voir le détail et les obligations liées)</div>
+        <table>
+          <thead><tr><th>Référence</th><th>Objet</th><th>Thématique</th><th>Statut</th><th>Confiance</th><th></th></tr></thead>
+          <tbody>
+            {REGPACK_SEED.map((r,i)=>(
+              <tr key={i} style={{cursor:"pointer"}} onClick={()=>setPackSel(r)}>
+                <td style={{fontWeight:700,whiteSpace:"nowrap"}}>{r.reference}</td>
+                <td style={{maxWidth:280}}>{r.titre}</td>
+                <td><Badge>{r.thematique}</Badge></td>
+                <td>{r.statut==="projet_de_loi" ? <span className="badge b-amber">Projet (pas en vigueur)</span> : r.statut==="à_venir" ? <span className="badge b-amber">À venir</span> : r.statut==="abrogé" ? <span className="badge b-gray">Abrogé</span> : r.statut==="suivi_international" ? <span className="badge b-gray">Suivi intl.</span> : <span className="badge b-green">En vigueur</span>}</td>
+                <td>{r.niveauConfiance==="multi_sources" ? <span className="badge b-green">Multi-sources</span> : r.niveauConfiance==="non_confirme" ? <span className="badge b-red">Non confirmé</span> : <span className="badge b-amber">Source unique</span>}</td>
+                <td>{r.lien && <a href={r.lien} target="_blank" rel="noopener noreferrer" onClick={e=>e.stopPropagation()} style={{fontSize:12,color:"var(--orange)",fontWeight:700}}>Source ↗</a>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {packSel && <Modal title={packSel.reference} onClose={()=>setPackSel(null)}>
+        <div style={{fontSize:13,color:"var(--muted)",marginBottom:8}}>{packSel.titre}</div>
+        <p style={{fontSize:13,lineHeight:1.5}}>{packSel.resume}</p>
+        <div className="section-title" style={{marginTop:14}}>Obligations internes qui en découlent</div>
+        {(()=>{
+          const liees = OBLIGATIONS_SEED.filter(o=>o.texteRef===packSel.reference);
+          return liees.length===0
+            ? <div style={{fontSize:13,color:"var(--muted)"}}>Aucune obligation du registre de démonstration n'est encore rattachée à ce texte.</div>
+            : <table><tbody>{liees.map(o=>(
+                <tr key={o.id}><td>{o.id}</td><td style={{maxWidth:260}}>{o.texte}</td><td><Badge>{o.statut}</Badge></td></tr>
+              ))}</tbody></table>;
+        })()}
+        {packSel.lien && <div style={{marginTop:12}}><a href={packSel.lien} target="_blank" rel="noopener noreferrer" style={{fontSize:12,color:"var(--orange)",fontWeight:700}}>Voir la source ↗</a></div>}
+      </Modal>}
+    </div>}
 
     {tab==="veille" && <div>
       <StatusBanner level="partial"/>
