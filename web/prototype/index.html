@@ -389,8 +389,17 @@ function KPI({label,value,sub,subClass}){
 /* ============================= PAGE : CENTRE DE PILOTAGE ============================= */
 
 function Pilotage(){
-  const nonConf = OBLIGATIONS_SEED.filter(o=>o.statut!=="Conforme").length;
-  const tauxConf = Math.round((OBLIGATIONS_SEED.filter(o=>o.statut==="Conforme").length/OBLIGATIONS_SEED.length)*100);
+  // Obligations : données réelles (API) depuis le 14/12/2026 — voir
+  // ObligationsRegistryTab. Le reste du tableau de bord (alertes AML, dossiers
+  // CENAREF, KYC, cartographie des risques) reste sur ses données de
+  // démonstration tant que ces modules ne sont pas eux-mêmes raccordés à un
+  // backend réel.
+  const [obligations,setObligations] = useState(null); // null = en chargement
+  useEffect(()=>{ apiFetch("/obligations").then(setObligations).catch(()=>setObligations([])); },[]);
+  const obligationsReady = Array.isArray(obligations);
+  const obligationsList = obligationsReady ? obligations : [];
+  const nonConf = obligationsList.filter(o=>o.statut!=="Conforme").length;
+  const tauxConf = obligationsList.length ? Math.round((obligationsList.filter(o=>o.statut==="Conforme").length/obligationsList.length)*100) : 0;
   const alertesOuvertes = ALERTS_SEED.filter(a=>!a.statut.startsWith("Clôtur")).length;
   const risques = [
     {label:"Clientèle", level:72},{label:"Produits/canaux", level:45},{label:"Géographique", level:63},
@@ -402,7 +411,7 @@ function Pilotage(){
     <p className="page-desc">Vision consolidée du niveau de conformité, des risques et des priorités de la Direction. Les indicateurs sont cliquables vers les dossiers sous-jacents selon les habilitations (démonstration : navigation simplifiée).</p>
     <StatusBanner level="dev"/>
     <div className="grid grid-4" style={{marginBottom:16}}>
-      <KPI label="Taux de conformité global" value={tauxConf+"%"} sub={nonConf+" obligation(s) à traiter"} subClass={nonConf>0?"bad":"good"}/>
+      <KPI label="Taux de conformité global" value={obligationsReady?tauxConf+"%":"…"} sub={obligationsReady?nonConf+" obligation(s) à traiter":"chargement…"} subClass={nonConf>0?"bad":"good"}/>
       <KPI label="Alertes AML ouvertes" value={alertesOuvertes} sub="dont 2 à risque élevé" subClass="bad"/>
       <KPI label="Dossiers CENAREF en cours" value={CENAREF_SEED.filter(d=>d.statut!=="Clôturé").length} sub="délai moyen 2 jours" subClass="good"/>
       <KPI label="KYC expirés" value={CLIENTS_SEED.filter(c=>c.statutKYC==="Expiré").length} sub="plan de remédiation PA-13 en cours" subClass="bad"/>
@@ -440,9 +449,11 @@ function Pilotage(){
         <div style={{height:1,background:"var(--border)",margin:"12px 0"}}></div>
         <table>
           <tbody>
-            {OBLIGATIONS_SEED.filter(o=>o.statut!=="Conforme").map(o=>(
-              <tr key={o.id}><td>{o.id}</td><td style={{fontSize:11.8}}>{o.texte.slice(0,28)}…</td><td><Badge>{o.statut}</Badge></td></tr>
+            {obligationsList.filter(o=>o.statut!=="Conforme").slice(0,6).map(o=>(
+              <tr key={o.id}><td>{o.reference}</td><td style={{fontSize:11.8}}>{(o.texte||"").slice(0,28)}…</td><td><Badge>{o.statut}</Badge></td></tr>
             ))}
+            {obligationsReady && obligationsList.filter(o=>o.statut!=="Conforme").length===0 &&
+              <tr><td colSpan="3" className="empty">Aucune obligation non conforme.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -898,14 +909,168 @@ function RegulatoryPackTab(){
   </div>;
 }
 
+/* ============================= REGISTRE DES OBLIGATIONS — DONNÉES RÉELLES (API) =============================
+   Connecté le 14/12/2026 au backend réel (app/routers/obligations.py — rubrique
+   17), cloisonné par institution côté serveur. Toute personne authentifiée
+   peut créer une obligation et en suivre l'avancement ; la correction du
+   statut/preuve/échéance suit la même logique que le reste de CIP. */
+
+function ObligationEditForm({obligation,onSave,onCancel}){
+  const [form,setForm] = useState({
+    statut: obligation.statut,
+    preuve: obligation.preuve||"",
+    responsable: obligation.responsable||"",
+    echeance: obligation.echeance||"",
+    criticite: obligation.criticite,
+  });
+  const [busy,setBusy] = useState(false);
+  const [err,setErr] = useState(null);
+
+  async function save(){
+    setBusy(true); setErr(null);
+    try{
+      const updated = await apiFetch("/obligations/"+obligation.id, {method:"PATCH", body: JSON.stringify(form)});
+      onSave(updated);
+    }catch(e){ setErr(e.message); }finally{ setBusy(false); }
+  }
+
+  return <div>
+    {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>{err}</div>}
+    <div className="kv"><span className="k">Obligation</span><span>{obligation.texte}</span></div>
+    <div className="kv"><span className="k">Autorité / article</span><span>{obligation.autorite}{obligation.article?" — "+obligation.article:""}</span></div>
+    <div className="field" style={{marginTop:10}}><label>Statut</label>
+      <select value={form.statut} onChange={e=>setForm({...form,statut:e.target.value})}>
+        <option value="En analyse">En analyse</option>
+        <option value="Conforme">Conforme</option>
+        <option value="Non conforme">Non conforme</option>
+        <option value="En retard">En retard</option>
+      </select>
+    </div>
+    <div className="field"><label>Responsable</label><input type="text" value={form.responsable} onChange={e=>setForm({...form,responsable:e.target.value})}/></div>
+    <div className="field"><label>Échéance</label><input type="date" value={form.echeance} onChange={e=>setForm({...form,echeance:e.target.value})}/></div>
+    <div className="field"><label>Criticité</label>
+      <select value={form.criticite} onChange={e=>setForm({...form,criticite:e.target.value})}>
+        <option>Élevée</option><option>Moyenne</option><option>Faible</option>
+      </select>
+    </div>
+    <div className="field"><label>Preuve de conformité (référence, lien, note)</label><input type="text" value={form.preuve} onChange={e=>setForm({...form,preuve:e.target.value})}/></div>
+    <div style={{display:"flex",gap:8,marginTop:6}}>
+      <button className="btn" onClick={save} disabled={busy}>{busy?"Enregistrement…":"Enregistrer"}</button>
+      <button className="btn-outline" onClick={onCancel}>Annuler</button>
+    </div>
+  </div>;
+}
+
+function NewObligationModal({onClose,onCreated}){
+  const [textes,setTextes] = useState([]);
+  const [form,setForm] = useState({texte:"",autorite:"BCC",article:"",direction:"Conformité réglementaire",responsable:"",echeance:"",criticite:"Moyenne",regulatory_text_id:""});
+  const [busy,setBusy] = useState(false);
+  const [err,setErr] = useState(null);
+
+  useEffect(()=>{ apiFetch("/regulatory-pack").then(setTextes).catch(()=>{}); },[]);
+
+  async function submit(){
+    setBusy(true); setErr(null);
+    try{
+      const payload = {...form, regulatory_text_id: form.regulatory_text_id? Number(form.regulatory_text_id): null};
+      const created = await apiFetch("/obligations", {method:"POST", body: JSON.stringify(payload)});
+      onCreated(created);
+    }catch(e){ setErr(e.message); }finally{ setBusy(false); }
+  }
+
+  return <Modal title="Nouvelle obligation réglementaire" onClose={onClose}>
+    {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>{err}</div>}
+    <div className="field"><label>Intitulé de l'obligation</label><input type="text" value={form.texte} onChange={e=>setForm({...form,texte:e.target.value})}/></div>
+    <div className="field"><label>Autorité</label>
+      <select value={form.autorite} onChange={e=>setForm({...form,autorite:e.target.value})}>
+        <option>BCC</option><option>CENAREF</option><option>Loi RDC</option><option>GAFI</option><option>ISO</option>
+      </select>
+    </div>
+    <div className="field"><label>Article / référence</label><input type="text" value={form.article} onChange={e=>setForm({...form,article:e.target.value})}/></div>
+    <div className="field"><label>Direction responsable</label>
+      <select value={form.direction} onChange={e=>setForm({...form,direction:e.target.value})}>
+        <option>LBC/FTP</option><option>Conformité réglementaire</option><option>KYC & Éthique</option><option>Administration</option>
+      </select>
+    </div>
+    <div className="field"><label>Responsable</label><input type="text" value={form.responsable} onChange={e=>setForm({...form,responsable:e.target.value})}/></div>
+    <div className="field"><label>Échéance</label><input type="date" value={form.echeance} onChange={e=>setForm({...form,echeance:e.target.value})}/></div>
+    <div className="field"><label>Criticité</label>
+      <select value={form.criticite} onChange={e=>setForm({...form,criticite:e.target.value})}>
+        <option>Élevée</option><option>Moyenne</option><option>Faible</option>
+      </select>
+    </div>
+    <div className="field"><label>Texte réglementaire lié (optionnel)</label>
+      <select value={form.regulatory_text_id} onChange={e=>setForm({...form,regulatory_text_id:e.target.value})}>
+        <option value="">— Aucun —</option>
+        {textes.map(t=> <option key={t.id} value={t.id}>{t.reference} — {t.titre.slice(0,50)}</option>)}
+      </select>
+    </div>
+    <button className="btn" onClick={submit} disabled={busy||!form.texte}>{busy?"Enregistrement…":"Enregistrer dans le registre"}</button>
+  </Modal>;
+}
+
+function ObligationsRegistryTab(){
+  const [obligations,setObligations] = useState([]);
+  const [loading,setLoading] = useState(true);
+  const [err,setErr] = useState(null);
+  const [q,setQ] = useState("");
+  const [showNew,setShowNew] = useState(false);
+  const [editing,setEditing] = useState(null);
+
+  function load(){
+    setLoading(true); setErr(null);
+    apiFetch("/obligations").then(setObligations).catch(e=>setErr(e.message)).finally(()=>setLoading(false));
+  }
+  useEffect(load, []);
+
+  const filtered = obligations.filter(o=> ((o.texte||"")+(o.direction||"")+(o.responsable||"")).toLowerCase().includes(q.toLowerCase()));
+  const nonConf = obligations.filter(o=>o.statut!=="Conforme").length;
+  const tauxConf = obligations.length ? Math.round((obligations.filter(o=>o.statut==="Conforme").length/obligations.length)*100) : 0;
+
+  function handleCreated(o){ setObligations([...obligations,o]); setShowNew(false); }
+  function handleUpdated(o){ setObligations(obligations.map(x=>x.id===o.id?o:x)); setEditing(null); }
+
+  return <div>
+    <div className="grid grid-4" style={{marginBottom:14}}>
+      <KPI label="Obligations suivies" value={obligations.length}/>
+      <KPI label="Taux de conformité" value={tauxConf+"%"} subClass={nonConf>0?"bad":"good"} sub={nonConf+" à traiter"}/>
+      <KPI label="Non conformes / en analyse" value={nonConf}/>
+      <KPI label="Échéance la plus proche" value={obligations.filter(o=>o.echeance).sort((a,b)=>(a.echeance>b.echeance?1:-1))[0]?.echeance || "—"}/>
+    </div>
+    <Toolbar>
+      <SearchBox value={q} onChange={setQ} placeholder="Rechercher une obligation, un responsable…"/>
+      <button className="btn" onClick={()=>setShowNew(true)}>+ Nouvelle obligation</button>
+      <button className="btn-outline" onClick={load}>Rafraîchir</button>
+    </Toolbar>
+    {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>Connexion à l'API impossible : {err}</div>}
+    <div className="card">
+      {loading && <div className="empty">Chargement du registre…</div>}
+      {!loading && !err && <table>
+        <thead><tr><th>Réf.</th><th>Obligation</th><th>Autorité</th><th>Direction</th><th>Responsable</th><th>Échéance</th><th>Criticité</th><th>Statut</th><th>Preuve</th></tr></thead>
+        <tbody>
+          {filtered.map(o=>(
+            <tr key={o.id} style={{cursor:"pointer"}} onClick={()=>setEditing(o)}>
+              <td style={{whiteSpace:"nowrap",fontWeight:700}}>{o.reference}</td>
+              <td style={{maxWidth:220}}>{o.texte}</td><td>{o.autorite}</td><td>{o.direction}</td>
+              <td>{o.responsable||"—"}</td><td>{o.echeance||"—"}</td><td><Badge>{o.criticite}</Badge></td><td><Badge>{o.statut}</Badge></td>
+              <td>{o.preuve ? <span style={{fontSize:12}}>{o.preuve}</span> : <span style={{color:"var(--muted)",fontSize:12}}>—</span>}</td>
+            </tr>
+          ))}
+          {filtered.length===0 && <tr><td colSpan="9" className="empty">Aucune obligation ne correspond.</td></tr>}
+        </tbody>
+      </table>}
+    </div>
+    {showNew && <NewObligationModal onClose={()=>setShowNew(false)} onCreated={handleCreated}/>}
+    {editing && <Modal title={editing.reference} onClose={()=>setEditing(null)}>
+      <ObligationEditForm obligation={editing} onSave={handleUpdated} onCancel={()=>setEditing(null)}/>
+    </Modal>}
+  </div>;
+}
+
 /* ============================= PAGE : CONFORMITÉ RÉGLEMENTAIRE ============================= */
 
 function Reglementaire(){
   const [tab,setTab] = useState("registre");
-  const [obligations,setObligations] = useLocal("cip_obligations", OBLIGATIONS_SEED);
-  const [q,setQ] = useState("");
-  const [showNew,setShowNew] = useState(false);
-  const [form,setForm] = useState({texte:"",autorite:"BCC",article:"",direction:"Conformité réglementaire",responsable:"",echeance:"",criticite:"Moyenne"});
 
   const tabs = [
     {id:"pack",label:"Pack réglementaire RDC"},
@@ -915,15 +1080,6 @@ function Reglementaire(){
     {id:"bcc",label:"Relations BCC"},
     {id:"index",label:"Mises à l'index & gels"},
   ];
-
-  const filtered = obligations.filter(o=> (o.texte+o.direction+o.responsable).toLowerCase().includes(q.toLowerCase()));
-
-  function addObligation(){
-    const id = "OB-"+String(obligations.length+1).padStart(3,"0");
-    setObligations([...obligations, {...form, id, datePub:todayISO(), dateEntree:todayISO(), frequence:"Continue", statut:"En analyse", preuve:"—"}]);
-    setShowNew(false);
-    setForm({texte:"",autorite:"BCC",article:"",direction:"Conformité réglementaire",responsable:"",echeance:"",criticite:"Moyenne"});
-  }
 
   return <div>
     <h1 className="page-title">03 — Département Conformité réglementaire</h1>
@@ -957,49 +1113,7 @@ function Reglementaire(){
       </div>
     </div>}
 
-    {tab==="registre" && <div>
-      <StatusBanner level="dev"/>
-      <Toolbar>
-        <SearchBox value={q} onChange={setQ} placeholder="Rechercher une obligation, un responsable…"/>
-        <button className="btn" onClick={()=>setShowNew(true)}>+ Nouvelle obligation</button>
-      </Toolbar>
-      <div className="card">
-        <table>
-          <thead><tr><th>Réf.</th><th>Obligation</th><th>Autorité</th><th>Direction</th><th>Responsable</th><th>Échéance</th><th>Criticité</th><th>Statut</th><th>Source</th></tr></thead>
-          <tbody>
-            {filtered.map(o=>(
-              <tr key={o.id}>
-                <td>{o.id}</td><td style={{maxWidth:220}}>{o.texte}</td><td>{o.autorite}</td><td>{o.direction}</td>
-                <td>{o.responsable}</td><td>{o.echeance}</td><td><Badge>{o.criticite}</Badge></td><td><Badge>{o.statut}</Badge></td>
-                <td>{o.sourceLien ? <a href={o.sourceLien} target="_blank" rel="noopener noreferrer" style={{fontSize:12,color:"var(--orange)",fontWeight:700}}>Voir ↗</a> : <span style={{color:"var(--muted)",fontSize:12}}>—</span>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {showNew && <Modal title="Nouvelle obligation réglementaire" onClose={()=>setShowNew(false)}>
-        <div className="field"><label>Intitulé de l'obligation</label><input type="text" value={form.texte} onChange={e=>setForm({...form,texte:e.target.value})}/></div>
-        <div className="field"><label>Autorité</label>
-          <select value={form.autorite} onChange={e=>setForm({...form,autorite:e.target.value})}>
-            <option>BCC</option><option>CENAREF</option><option>Loi RDC</option><option>GAFI</option><option>ISO</option>
-          </select>
-        </div>
-        <div className="field"><label>Article / référence</label><input type="text" value={form.article} onChange={e=>setForm({...form,article:e.target.value})}/></div>
-        <div className="field"><label>Direction responsable</label>
-          <select value={form.direction} onChange={e=>setForm({...form,direction:e.target.value})}>
-            <option>LBC/FTP</option><option>Conformité réglementaire</option><option>KYC & Éthique</option><option>Administration</option>
-          </select>
-        </div>
-        <div className="field"><label>Responsable</label><input type="text" value={form.responsable} onChange={e=>setForm({...form,responsable:e.target.value})}/></div>
-        <div className="field"><label>Échéance</label><input type="date" value={form.echeance} onChange={e=>setForm({...form,echeance:e.target.value})}/></div>
-        <div className="field"><label>Criticité</label>
-          <select value={form.criticite} onChange={e=>setForm({...form,criticite:e.target.value})}>
-            <option>Élevée</option><option>Moyenne</option><option>Faible</option>
-          </select>
-        </div>
-        <button className="btn" onClick={addObligation}>Enregistrer dans le registre</button>
-      </Modal>}
-    </div>}
+    {tab==="registre" && <ObligationsRegistryTab/>}
 
     {tab==="reporting" && <div>
       <StatusBanner level="partial"/>
