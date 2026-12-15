@@ -103,6 +103,24 @@ input[type=text],input[type=search],input[type=number],input[type=date],select,t
 ::-webkit-scrollbar-thumb{background:#C7D0DD;border-radius:99px;}
 .avatar{width:30px;height:30px;border-radius:99px;background:var(--orange);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;}
 .checklist-item{display:flex;align-items:center;gap:8px;font-size:12.6px;padding:6px 0;}
+@keyframes docPageIn{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+.doc-page{animation:docPageIn .32s ease;}
+.doc-back{margin-bottom:14px;}
+.doc-hero{background:linear-gradient(135deg,var(--navy),var(--navy3));color:#fff;border-radius:var(--radius);padding:24px 28px;margin-bottom:18px;}
+.doc-hero .doc-ref{font-size:11.5px;letter-spacing:.6px;text-transform:uppercase;color:#B9C6DD;margin-bottom:8px;}
+.doc-hero h2{margin:0 0 12px 0;font-size:21px;line-height:1.35;font-weight:700;max-width:900px;}
+.doc-hero .doc-badges{display:flex;gap:8px;flex-wrap:wrap;}
+.doc-grid{display:grid;grid-template-columns:1.5fr 1fr;gap:18px;align-items:start;}
+@media(max-width:1000px){.doc-grid{grid-template-columns:1fr;}}
+.article-card{border:1px solid var(--border);border-radius:9px;padding:13px 15px;margin-bottom:10px;background:#fff;transition:border-color .15s;}
+.article-card:hover{border-color:#C7D0DD;}
+.article-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:7px;flex-wrap:wrap;}
+.article-num{font-weight:700;color:var(--navy);font-size:12.8px;white-space:nowrap;}
+.article-title{font-size:11.8px;color:var(--muted);margin-top:2px;}
+.article-badges{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+.article-content{font-size:12.6px;line-height:1.6;color:var(--text);white-space:pre-wrap;word-break:break-word;margin:6px 0;}
+.article-more{color:var(--orange);font-size:11.8px;font-weight:600;cursor:pointer;}
+.wrap-cell{white-space:normal;word-break:break-word;overflow-wrap:anywhere;}
 </style>
 </head>
 <body>
@@ -712,12 +730,34 @@ function RegulatoryTextEditForm({text,onSave,onCancel}){
   </div>;
 }
 
-function RegulatoryTextDetail({text,canEdit,onClose,onTextUpdated}){
+function ArticleCard({article,canEdit,onEdit}){
+  const [expanded,setExpanded] = useState(false);
+  const long = (article.contenu||"").length > 220;
+  return <div className="article-card">
+    <div className="article-head">
+      <div>
+        <span className="article-num">Art. {article.numero}</span>
+        {article.titre_section && <div className="article-title">{article.titre_section}</div>}
+      </div>
+      <div className="article-badges">
+        {article.sanction_detectee ? <span className="badge b-red">Sanction</span> : null}
+        <Badge>{article.statut_conformite}</Badge>
+        {canEdit && <button className="btn-outline" style={{padding:"4px 8px",fontSize:11}} onClick={()=>onEdit(article)}>Corriger</button>}
+      </div>
+    </div>
+    <div className="article-content">
+      {expanded || !long ? article.contenu : article.contenu.slice(0,220)+"…"}
+    </div>
+    {long && <span className="article-more" onClick={()=>setExpanded(!expanded)}>{expanded ? "Réduire ▲" : "Lire la suite ▼"}</span>}
+    {article.montant_sanction && <div style={{fontSize:11.5,color:"var(--red)",marginTop:4}}>Montant mentionné : {article.montant_sanction}</div>}
+  </div>;
+}
+
+function RegulatoryTextPage({text,canEdit,onBack,onTextUpdated}){
   const [articles,setArticles] = useState([]);
   const [loading,setLoading] = useState(true);
   const [editingText,setEditingText] = useState(false);
   const [editingArticle,setEditingArticle] = useState(null);
-  const [expanded,setExpanded] = useState(null);
   const [current,setCurrent] = useState(text);
 
   useEffect(()=>{
@@ -740,49 +780,55 @@ function RegulatoryTextDetail({text,canEdit,onClose,onTextUpdated}){
     onTextUpdated(updated);
   }
 
-  return <Modal title={current.reference} onClose={onClose}>
-    <div style={{display:"flex",gap:8,marginBottom:10,flexWrap:"wrap"}}>
-      <PackOrigineBadge pack={current.pack}/>
-      <Badge>{current.thematique}</Badge>
-      <QualiteBadge q={current.qualite_extraction}/>
-      {current.verifie_juridiquement ? <span className="badge b-green">Vérifié juridiquement</span> : <span className="badge b-amber">Non vérifié juridiquement</span>}
-      {current.modifie_manuellement && <span className="badge b-navy">Corrigé manuellement</span>}
+  return <div className="doc-page">
+    <button className="btn-outline doc-back" onClick={onBack}>← Retour à la liste du pack réglementaire</button>
+
+    <div className="doc-hero">
+      <div className="doc-ref">{current.reference}</div>
+      <h2>{current.titre}</h2>
+      <div className="doc-badges">
+        <PackOrigineBadge pack={current.pack}/>
+        <Badge>{current.thematique}</Badge>
+        <QualiteBadge q={current.qualite_extraction}/>
+        {current.verifie_juridiquement ? <span className="badge b-green">Vérifié juridiquement</span> : <span className="badge b-amber">Non vérifié juridiquement</span>}
+        {current.modifie_manuellement && <span className="badge b-navy">Corrigé manuellement</span>}
+      </div>
     </div>
-    <div style={{fontSize:13,color:"var(--muted)",marginBottom:8}}>{current.titre}</div>
-    <p style={{fontSize:13,lineHeight:1.5}}>{current.resume}</p>
-    {current.doublon_note && <div style={{background:"var(--amber-bg)",color:"#8A6400",fontSize:12.3,padding:"8px 10px",borderRadius:7,marginBottom:10}}>⚠ {current.doublon_note}</div>}
-    <div className="kv"><span className="k">Fichier source</span><span>{current.source_fichier||"—"}</span></div>
-    <div className="kv"><span className="k">Date / version</span><span>{current.date_publication||current.version_document||"—"}</span></div>
-    <div className="kv"><span className="k">Nombre d'articles/sections</span><span>{current.nb_articles}</span></div>
-    {current.lien_source && <div style={{marginTop:8}}><a href={current.lien_source} target="_blank" rel="noopener noreferrer" style={{fontSize:12,color:"var(--orange)",fontWeight:700}}>Voir la source ↗</a></div>}
 
-    {canEdit && !editingText && <button className="btn-outline" style={{marginTop:10}} onClick={()=>setEditingText(true)}>Corriger les métadonnées du texte</button>}
-    {editingText && <RegulatoryTextEditForm text={current} onSave={handleTextSaved} onCancel={()=>setEditingText(false)}/>}
+    {current.doublon_note && <div style={{background:"var(--amber-bg)",color:"#8A6400",fontSize:12.5,padding:"10px 12px",borderRadius:8,marginBottom:16}}>⚠ {current.doublon_note}</div>}
 
-    <div className="section-title" style={{marginTop:16}}>Articles / sections ({articles.length})</div>
-    {loading && <div className="empty">Chargement…</div>}
-    {!loading && articles.length===0 && <div className="empty">Aucun article structuré détecté pour ce texte (voir le résumé ci-dessus).</div>}
-    {!loading && articles.length>0 && <div style={{maxHeight:380,overflowY:"auto"}}>
-      <table>
-        <thead><tr><th>N°</th><th>Titre/section</th><th>Contenu</th><th>Sanction</th><th>Statut</th><th></th></tr></thead>
-        <tbody>
-          {articles.map(a=>(
-            <tr key={a.id} onClick={()=>setExpanded(expanded===a.id?null:a.id)} style={{cursor:"pointer"}}>
-              <td style={{whiteSpace:"nowrap",fontWeight:600}}>{a.numero}</td>
-              <td style={{maxWidth:140,fontSize:11.8,color:"var(--muted)"}}>{a.titre_section||"—"}</td>
-              <td style={{maxWidth:280}}>{expanded===a.id ? a.contenu : (a.contenu.length>140 ? a.contenu.slice(0,140)+"…" : a.contenu)}</td>
-              <td>{a.sanction_detectee ? <span className="badge b-red">Oui</span> : <span className="badge b-gray">Non</span>}</td>
-              <td><Badge>{a.statut_conformite}</Badge></td>
-              <td>{canEdit && <button className="btn-outline" style={{padding:"4px 8px",fontSize:11}} onClick={(e)=>{e.stopPropagation();setEditingArticle(a);}}>Corriger</button>}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>}
+    <div className="doc-grid">
+      <div>
+        <div className="card" style={{marginBottom:16}}>
+          <div className="section-title">Résumé</div>
+          <p style={{fontSize:13,lineHeight:1.6,margin:0}}>{current.resume}</p>
+        </div>
+
+        <div className="section-title">Articles / sections ({articles.length})</div>
+        {loading && <div className="empty">Chargement…</div>}
+        {!loading && articles.length===0 && <div className="card empty">Aucun article structuré détecté pour ce texte (voir le résumé ci-dessus).</div>}
+        {!loading && articles.length>0 && <div>
+          {articles.map(a=> <ArticleCard key={a.id} article={a} canEdit={canEdit} onEdit={setEditingArticle}/>)}
+        </div>}
+      </div>
+
+      <div className="card">
+        <div className="section-title">Fiche du document</div>
+        <div className="kv"><span className="k">Fichier source</span><span className="wrap-cell" style={{maxWidth:180,textAlign:"right"}}>{current.source_fichier||"—"}</span></div>
+        <div className="kv"><span className="k">Date / version</span><span>{current.date_publication||current.version_document||"—"}</span></div>
+        <div className="kv"><span className="k">Nombre d'articles/sections</span><span>{current.nb_articles}</span></div>
+        <div className="kv"><span className="k">Statut</span><span>{current.statut}</span></div>
+        {current.lien_source && <div style={{marginTop:10}}><a href={current.lien_source} target="_blank" rel="noopener noreferrer" style={{fontSize:12,color:"var(--orange)",fontWeight:700}}>Voir la source ↗</a></div>}
+
+        {canEdit && !editingText && <button className="btn-outline" style={{marginTop:14,width:"100%"}} onClick={()=>setEditingText(true)}>Corriger les métadonnées du texte</button>}
+        {editingText && <RegulatoryTextEditForm text={current} onSave={handleTextSaved} onCancel={()=>setEditingText(false)}/>}
+      </div>
+    </div>
+
     {editingArticle && <Modal title={"Article "+editingArticle.numero} onClose={()=>setEditingArticle(null)}>
       <ArticleEditForm article={editingArticle} onSave={handleArticleSaved} onCancel={()=>setEditingArticle(null)}/>
     </Modal>}
-  </Modal>;
+  </div>;
 }
 
 function UploadTextModal({onClose,onImported}){
@@ -858,6 +904,10 @@ function RegulatoryPackTab(){
   const bccCount = textes.filter(t=>t.pack===PACK_BCC_REEL).length;
   const totalArticles = textes.reduce((s,t)=>s+(t.nb_articles||0),0);
 
+  if(sel){
+    return <RegulatoryTextPage text={sel} canEdit={canEdit} onBack={()=>setSel(null)} onTextUpdated={(u)=>{ handleTextUpdated(u); setSel(u); }}/>;
+  }
+
   return <div>
     <div className="card" style={{marginBottom:12,background:"#FFF7EC",border:"1px solid #F0DBA8"}}>
       <div style={{fontSize:13,color:"#8A6400"}}>⚠ {bccCount} texte(s) extraits automatiquement des PDF sources de l'institution (OCR + découpage par article) — <b>non vérifiés juridiquement</b> tant que le badge « Vérifié juridiquement » n'a pas été activé par un juriste sur source primaire. Corrigez les thèmes, articles et statuts de conformité au fil de l'eau.</div>
@@ -886,12 +936,12 @@ function RegulatoryPackTab(){
     <div className="card">
       {loading && <div className="empty">Chargement du pack réglementaire…</div>}
       {!loading && !err && <table>
-        <thead><tr><th>Référence</th><th>Objet</th><th>Origine</th><th>Thématique</th><th>Articles</th><th>Confiance</th><th></th></tr></thead>
+        <thead><tr><th style={{width:150}}>Référence</th><th>Objet</th><th>Origine</th><th>Thématique</th><th>Articles</th><th>Confiance</th><th></th></tr></thead>
         <tbody>
           {filtered.map(t=>(
             <tr key={t.id} style={{cursor:"pointer"}} onClick={()=>setSel(t)}>
-              <td style={{fontWeight:700,whiteSpace:"nowrap"}}>{t.reference}</td>
-              <td style={{maxWidth:280}}>{t.titre}</td>
+              <td className="wrap-cell" style={{fontWeight:700,maxWidth:150}}>{t.reference}</td>
+              <td className="wrap-cell" style={{maxWidth:280}}>{t.titre}</td>
               <td><PackOrigineBadge pack={t.pack}/></td>
               <td><Badge>{t.thematique}</Badge></td>
               <td>{t.nb_articles}</td>
@@ -903,7 +953,6 @@ function RegulatoryPackTab(){
         </tbody>
       </table>}
     </div>
-    {sel && <RegulatoryTextDetail text={sel} canEdit={canEdit} onClose={()=>setSel(null)} onTextUpdated={handleTextUpdated}/>}
     {showUpload && <UploadTextModal onClose={()=>setShowUpload(false)} onImported={load}/>}
   </div>;
 }
