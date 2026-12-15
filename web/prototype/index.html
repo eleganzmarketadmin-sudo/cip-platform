@@ -1533,9 +1533,10 @@ function BibliothequeReglementaireTab(){
   const [perimetre,setPerimetre] = useState(null);
   const [loading,setLoading] = useState(true);
   const [err,setErr] = useState(null);
-  const [q,setQ] = useState("");
   const [sel,setSel] = useState(null);
   const [showAdd,setShowAdd] = useState(false);
+  const [colFilters,setColFilters] = useState({code:"",document:"",portee:"",priorite:"",statut:"",responsable:""});
+  function setColFilter(key,value){ setColFilters(f=>({...f,[key]:value})); }
 
   function loadPays(){
     apiFetch("/doc-reference/pays").then(setPays).catch(()=>{});
@@ -1568,12 +1569,19 @@ function BibliothequeReglementaireTab(){
 
   const filtered = items.filter(i=>{
     if(perimetre && i.perimetre!==perimetre) return false;
-    if(q){
-      const hay = (i.code+" "+i.referentiel_document+" "+(i.reference_identifiant||"")+" "+(i.autorite_proprietaire||"")).toLowerCase();
-      if(!hay.includes(q.toLowerCase())) return false;
+    const f = colFilters;
+    if(f.code && !i.code.toLowerCase().includes(f.code.toLowerCase())) return false;
+    if(f.document){
+      const hay = (i.referentiel_document+" "+(i.reference_identifiant||"")+" "+(i.autorite_proprietaire||"")).toLowerCase();
+      if(!hay.includes(f.document.toLowerCase())) return false;
     }
+    if(f.portee && i.portee!==f.portee) return false;
+    if(f.priorite && i.priorite!==f.priorite) return false;
+    if(f.statut && i.statut_collecte!==f.statut) return false;
+    if(f.responsable && !(i.responsable_designe||"").toLowerCase().includes(f.responsable.toLowerCase())) return false;
     return true;
   });
+  const anyColFilter = Object.values(colFilters).some(Boolean);
 
   const PAYS_LABELS = {RDC:"République démocratique du Congo (RDC)"};
 
@@ -1610,14 +1618,51 @@ function BibliothequeReglementaireTab(){
       <Tabs tabs={synthese.lignes.map(l=>({id:l.perimetre,label:l.perimetre+" ("+l.valides+"/"+l.total+")"}))} active={perimetre} onChange={setPerimetre}/>
 
       <Toolbar>
-        <SearchBox value={q} onChange={setQ} placeholder="Rechercher un code, un document, une autorité…"/>
         {canEdit && <button className="btn" onClick={()=>setShowAdd(true)}>+ Ajouter un document</button>}
         <button className="btn-outline" onClick={load}>Rafraîchir</button>
+        {anyColFilter && <button className="btn-outline" onClick={()=>setColFilters({code:"",document:"",portee:"",priorite:"",statut:"",responsable:""})}>Effacer les filtres</button>}
       </Toolbar>
 
       <div className="card">
-        <table>
-          <thead><tr><th style={{width:80}}>Code</th><th>Référentiel / document</th><th>Portée</th><th>Priorité</th><th>Statut de collecte</th><th>Responsable</th></tr></thead>
+        <table className="table-fixed">
+          <colgroup>
+            <col style={{width:"10%"}}/>
+            <col style={{width:"34%"}}/>
+            <col style={{width:"16%"}}/>
+            <col style={{width:"14%"}}/>
+            <col style={{width:"16%"}}/>
+            <col style={{width:"10%"}}/>
+          </colgroup>
+          <thead>
+            <tr><th>Code</th><th>Référentiel / document</th><th>Portée</th><th>Priorité</th><th>Statut de collecte</th><th>Responsable</th></tr>
+            <tr>
+              <th><input type="text" value={colFilters.code} onChange={e=>setColFilter("code",e.target.value)} placeholder="Filtrer…" style={{width:"100%",fontSize:12,padding:"4px 6px"}}/></th>
+              <th><input type="text" value={colFilters.document} onChange={e=>setColFilter("document",e.target.value)} placeholder="Document, référence, autorité…" style={{width:"100%",fontSize:12,padding:"4px 6px"}}/></th>
+              <th>
+                <select value={colFilters.portee} onChange={e=>setColFilter("portee",e.target.value)} style={{width:"100%",fontSize:12,padding:"4px 6px"}}>
+                  <option value="">Toutes</option>
+                  <option value="national">RDC — nationale</option>
+                  <option value="international">Internationale</option>
+                  <option value="interne">Interne</option>
+                </select>
+              </th>
+              <th>
+                <select value={colFilters.priorite} onChange={e=>setColFilter("priorite",e.target.value)} style={{width:"100%",fontSize:12,padding:"4px 6px"}}>
+                  <option value="">Toutes</option>
+                  <option value="P1">P1</option>
+                  <option value="P2">P2</option>
+                  <option value="P3">P3</option>
+                </select>
+              </th>
+              <th>
+                <select value={colFilters.statut} onChange={e=>setColFilter("statut",e.target.value)} style={{width:"100%",fontSize:12,padding:"4px 6px"}}>
+                  <option value="">Tous</option>
+                  {DOCREF_STATUTS.map(s=> <option key={s} value={s}>{s}</option>)}
+                </select>
+              </th>
+              <th><input type="text" value={colFilters.responsable} onChange={e=>setColFilter("responsable",e.target.value)} placeholder="Filtrer…" style={{width:"100%",fontSize:12,padding:"4px 6px"}}/></th>
+            </tr>
+          </thead>
           <tbody>
             {filtered.map(i=>(
               <tr key={i.id} style={{cursor:"pointer"}} onClick={()=>setSel(i)}>
