@@ -1431,7 +1431,99 @@ function DocReferenceDetailModal({item,canEdit,onClose,onSaved}){
   </Modal>;
 }
 
-function ReferentielParPaysTab(){
+const DOCREF_PERIMETRES_CONNUS = ["LBC-FTP","Conformité réglementaire","KYC et Éthique","Pilotage transversal"];
+
+function AddDocReferenceModal({paysConnus,paysDefaut,onClose,onCreated}){
+  const [form,setForm] = useState({
+    pays: paysDefaut||"RDC",
+    perimetre: DOCREF_PERIMETRES_CONNUS[0],
+    code: "",
+    domaine_cellule: "",
+    nature: "",
+    portee: "interne",
+    reference_identifiant: "",
+    referentiel_document: "",
+    autorite_proprietaire: "",
+    priorite: "P2",
+    utilisation_cip: "",
+    lien_source: "",
+    verification_reserve: "",
+    statut_collecte: "À rechercher",
+    responsable_designe: "",
+    date_validation: "",
+    emplacement_observations: "",
+  });
+  const [busy,setBusy] = useState(false);
+  const [err,setErr] = useState(null);
+
+  async function submit(){
+    setBusy(true); setErr(null);
+    try{
+      const created = await apiFetch("/doc-reference", {method:"POST", body: JSON.stringify(form)});
+      onCreated(created);
+    }catch(e){ setErr(e.message); } finally{ setBusy(false); }
+  }
+
+  const required = form.perimetre.trim() && form.code.trim() && form.domaine_cellule.trim() && form.nature.trim() && form.referentiel_document.trim();
+
+  return <Modal title="Ajouter un document à la bibliothèque réglementaire" onClose={onClose}>
+    {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>{err}</div>}
+    <div style={{fontSize:12,color:"var(--muted)",marginBottom:10}}>Chaque document est rattaché à un <b>pays</b> et à un <b>périmètre</b>, comme le reste de la bibliothèque — la portée (national/international/interne) permet ensuite de le distinguer visuellement dans la liste.</div>
+    <div className="grid grid-2" style={{gap:10}}>
+      <div className="field"><label>Pays</label>
+        <input type="text" list="docref-pays-list" value={form.pays} onChange={e=>setForm({...form,pays:e.target.value})} placeholder="RDC"/>
+        <datalist id="docref-pays-list">{paysConnus.map(p=> <option key={p} value={p}/>)}</datalist>
+      </div>
+      <div className="field"><label>Périmètre / département</label>
+        <input type="text" list="docref-perimetre-list" value={form.perimetre} onChange={e=>setForm({...form,perimetre:e.target.value})} placeholder="Ex. KYC et Éthique"/>
+        <datalist id="docref-perimetre-list">{DOCREF_PERIMETRES_CONNUS.map(p=> <option key={p} value={p}/>)}</datalist>
+      </div>
+    </div>
+    <div className="grid grid-2" style={{gap:10}}>
+      <div className="field"><label>Code (identifiant interne)</label><input type="text" value={form.code} onChange={e=>setForm({...form,code:e.target.value})} placeholder="Ex. KYC-042"/></div>
+      <div className="field"><label>Domaine / cellule</label><input type="text" value={form.domaine_cellule} onChange={e=>setForm({...form,domaine_cellule:e.target.value})}/></div>
+    </div>
+    <div className="field"><label>Référentiel / document</label><input type="text" value={form.referentiel_document} onChange={e=>setForm({...form,referentiel_document:e.target.value})} placeholder="Intitulé du texte, de la norme ou de la politique"/></div>
+    <div className="grid grid-2" style={{gap:10}}>
+      <div className="field"><label>Nature</label><input type="text" value={form.nature} onChange={e=>setForm({...form,nature:e.target.value})} placeholder="Ex. Texte RDC, Standard / guide, Politique interne…"/></div>
+      <div className="field"><label>Référence / identifiant</label><input type="text" value={form.reference_identifiant} onChange={e=>setForm({...form,reference_identifiant:e.target.value})}/></div>
+    </div>
+    <div className="grid grid-2" style={{gap:10}}>
+      <div className="field"><label>Autorité / propriétaire</label><input type="text" value={form.autorite_proprietaire} onChange={e=>setForm({...form,autorite_proprietaire:e.target.value})} placeholder="Ex. BCC, GAFI, Banque / métier propriétaire…"/></div>
+      <div className="field"><label>Portée</label>
+        <select value={form.portee} onChange={e=>setForm({...form,portee:e.target.value})}>
+          <option value="national">RDC — législation nationale</option>
+          <option value="international">Norme internationale</option>
+          <option value="interne">Interne (banque)</option>
+        </select>
+      </div>
+    </div>
+    <div className="grid grid-2" style={{gap:10}}>
+      <div className="field"><label>Priorité</label>
+        <select value={form.priorite} onChange={e=>setForm({...form,priorite:e.target.value})}>
+          <option value="P1">P1 — indispensable</option>
+          <option value="P2">P2 — important</option>
+          <option value="P3">P3 — archives</option>
+        </select>
+      </div>
+      <div className="field"><label>Statut de collecte</label>
+        <select value={form.statut_collecte} onChange={e=>setForm({...form,statut_collecte:e.target.value})}>
+          {DOCREF_STATUTS.map(s=> <option key={s} value={s}>{s}</option>)}
+        </select>
+      </div>
+    </div>
+    <div className="field"><label>Utilisation prévue dans CIP</label><textarea rows={2} value={form.utilisation_cip} onChange={e=>setForm({...form,utilisation_cip:e.target.value})}/></div>
+    <div className="field"><label>Lien source / catalogue officiel</label><input type="text" value={form.lien_source} onChange={e=>setForm({...form,lien_source:e.target.value})}/></div>
+    <div className="grid grid-2" style={{gap:10}}>
+      <div className="field"><label>Responsable désigné</label><input type="text" value={form.responsable_designe} onChange={e=>setForm({...form,responsable_designe:e.target.value})}/></div>
+      <div className="field"><label>Date de validation</label><input type="date" value={form.date_validation} onChange={e=>setForm({...form,date_validation:e.target.value})}/></div>
+    </div>
+    <div className="field"><label>Emplacement / observations</label><textarea rows={2} value={form.emplacement_observations} onChange={e=>setForm({...form,emplacement_observations:e.target.value})}/></div>
+    <button className="btn" onClick={submit} disabled={busy||!required}>{busy?"Enregistrement…":"Ajouter à la bibliothèque"}</button>
+  </Modal>;
+}
+
+function BibliothequeReglementaireTab(){
   const user = React.useContext(UserContext);
   const canEdit = canEditDocReference(user);
   const [pays,setPays] = useState([]);
@@ -1443,10 +1535,12 @@ function ReferentielParPaysTab(){
   const [err,setErr] = useState(null);
   const [q,setQ] = useState("");
   const [sel,setSel] = useState(null);
+  const [showAdd,setShowAdd] = useState(false);
 
-  useEffect(()=>{
+  function loadPays(){
     apiFetch("/doc-reference/pays").then(setPays).catch(()=>{});
-  }, []);
+  }
+  useEffect(loadPays, []);
 
   function load(){
     setLoading(true); setErr(null);
@@ -1464,6 +1558,12 @@ function ReferentielParPaysTab(){
     setItems(items.map(i=>i.id===updated.id?updated:i));
     setSel(updated);
     load(); // rafraîchit aussi la synthèse (statut peut avoir changé)
+  }
+
+  function handleCreated(created){
+    setShowAdd(false);
+    loadPays(); // le document peut avoir introduit un nouveau pays
+    if(created.pays===selectedPays){ load(); } else { setSelectedPays(created.pays); setPerimetre(null); }
   }
 
   const filtered = items.filter(i=>{
@@ -1511,6 +1611,7 @@ function ReferentielParPaysTab(){
 
       <Toolbar>
         <SearchBox value={q} onChange={setQ} placeholder="Rechercher un code, un document, une autorité…"/>
+        {canEdit && <button className="btn" onClick={()=>setShowAdd(true)}>+ Ajouter un document</button>}
         <button className="btn-outline" onClick={load}>Rafraîchir</button>
       </Toolbar>
 
@@ -1538,6 +1639,7 @@ function ReferentielParPaysTab(){
     </div>}
 
     {sel && <DocReferenceDetailModal item={sel} canEdit={canEdit} onClose={()=>setSel(null)} onSaved={handleSaved}/>}
+    {showAdd && <AddDocReferenceModal paysConnus={pays} paysDefaut={selectedPays} onClose={()=>setShowAdd(false)} onCreated={handleCreated}/>}
   </div>;
 }
 
@@ -1545,25 +1647,17 @@ function ReferentielParPaysTab(){
 
 function Documentation(){
   const [tab,setTab] = useState("biblio");
-  const tabs = [{id:"biblio",label:"Bibliothèque réglementaire"},{id:"referentiel_pays",label:"Référentiel documentaire par pays"},{id:"ocr",label:"Import & OCR"},{id:"versions",label:"Versions & comparaisons"}];
+  // Fusion du 15/12/2026 : les anciens onglets « Bibliothèque réglementaire »
+  // (statique, données de démonstration) et « Référentiel documentaire par
+  // pays » (connecté à l'API, rubrique 65) faisaient doublon — un seul
+  // onglet « Bibliothèque réglementaire » subsiste désormais, alimenté par
+  // les données réelles et organisé par pays/périmètre.
+  const tabs = [{id:"biblio",label:"Bibliothèque réglementaire"},{id:"ocr",label:"Import & OCR"},{id:"versions",label:"Versions & comparaisons"}];
   return <div>
     <h1 className="page-title">05 — Documentation réglementaire</h1>
     <p className="page-desc">Mémoire réglementaire et institutionnelle de la banque : lois, instructions, politiques, procédures et correspondances.</p>
     <Tabs tabs={tabs} active={tab} onChange={setTab}/>
-    {tab==="biblio" && <div>
-      <StatusBanner level="dev"/>
-      <div className="card">
-        <table>
-          <thead><tr><th>Document</th><th>Domaine</th><th>Autorité</th><th>Statut juridique</th><th>Version</th></tr></thead>
-          <tbody>
-            {OBLIGATIONS_SEED.map(o=>(
-              <tr key={o.id}><td>{o.texte}</td><td>{o.direction}</td><td>{o.autorite}</td><td><Badge>En vigueur</Badge></td><td>v1.0</td></tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>}
-    {tab==="referentiel_pays" && <ReferentielParPaysTab/>}
+    {tab==="biblio" && <BibliothequeReglementaireTab/>}
     {tab==="ocr" && <div>
       <StatusBanner level="planned"/>
       <div className="card">

@@ -224,6 +224,32 @@ class DocReferenceItemOut(BaseModel):
     updated_at: datetime
 
 
+class DocReferenceItemCreate(BaseModel):
+    """Ajout manuel d'une entrée à la bibliothèque réglementaire — fusion du
+    15/12/2026 de l'ancien onglet « Bibliothèque réglementaire » (statique)
+    avec le référentiel par pays : toute nouvelle entrée passe désormais par
+    ici, avec pays/périmètre obligatoires pour rester classée comme le reste
+    du référentiel (national/international/interne, par département)."""
+
+    pays: str = "RDC"
+    perimetre: str
+    code: str
+    domaine_cellule: str
+    nature: str
+    portee: str = "interne"
+    reference_identifiant: Optional[str] = None
+    referentiel_document: str
+    autorite_proprietaire: Optional[str] = None
+    priorite: str = "P2"
+    utilisation_cip: Optional[str] = None
+    lien_source: Optional[str] = None
+    verification_reserve: Optional[str] = None
+    statut_collecte: str = "À rechercher"
+    responsable_designe: Optional[str] = None
+    date_validation: Optional[str] = None
+    emplacement_observations: Optional[str] = None
+
+
 class DocReferenceItemUpdate(BaseModel):
     """Édition du suivi de collecte par l'institution — les champs du fichier
     source (texte, autorité, priorité...) ne sont volontairement pas

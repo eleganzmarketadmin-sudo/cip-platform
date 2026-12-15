@@ -20,13 +20,14 @@ from ..database import get_session
 from ..deps import get_current_user, require_role
 from ..models import DocReferenceItem, User
 from ..schemas import (
+    DocReferenceItemCreate,
     DocReferenceItemOut,
     DocReferenceItemUpdate,
     DocReferenceSynthese,
     DocReferenceSyntheseLigne,
 )
 
-router = APIRouter(prefix="/doc-reference", tags=["Documentation réglementaire — Référentiel par pays"])
+router = APIRouter(prefix="/doc-reference", tags=["Documentation réglementaire — Bibliothèque réglementaire (référentiel par pays)"])
 
 EDIT_ROLES = (
     "admin_fonctionnel",
@@ -45,6 +46,8 @@ VALID_STATUTS = (
     "Validé",
     "Non applicable",
 )
+
+VALID_PORTEES = ("national", "international", "interne")
 
 
 @router.get("/pays", response_model=List[str])
@@ -69,6 +72,55 @@ def list_items(
         query = query.where(DocReferenceItem.perimetre == perimetre)
     query = query.order_by(DocReferenceItem.perimetre, DocReferenceItem.code)
     return session.exec(query).all()
+
+
+@router.post("", response_model=DocReferenceItemOut, status_code=status.HTTP_201_CREATED)
+def create_item(
+    payload: DocReferenceItemCreate,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(require_role(*EDIT_ROLES)),
+):
+    """Ajout manuel à la bibliothèque réglementaire (fusion du 15/12/2026 des
+    anciens onglets « Bibliothèque réglementaire » et « Référentiel
+    documentaire par pays » en un seul, avec la notion de pays/périmètre
+    conservée pour toute nouvelle entrée)."""
+    if payload.statut_collecte not in VALID_STATUTS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Statut de collecte invalide — valeurs possibles : {', '.join(VALID_STATUTS)}",
+        )
+    if payload.portee not in VALID_PORTEES:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Portée invalide — valeurs possibles : {', '.join(VALID_PORTEES)}",
+        )
+    pays = (payload.pays or "RDC").strip() or "RDC"
+    perimetre = payload.perimetre.strip()
+    code = payload.code.strip()
+    if not perimetre or not code or not payload.referentiel_document.strip():
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Périmètre, code et nom du référentiel/document sont obligatoires",
+        )
+    existing = session.exec(
+        select(DocReferenceItem).where(
+            DocReferenceItem.pays == pays,
+            DocReferenceItem.perimetre == perimetre,
+            DocReferenceItem.code == code,
+        )
+    ).first()
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Une entrée avec le code « {code} » existe déjà pour {pays} / {perimetre}",
+        )
+    data = payload.model_dump()
+    data.update(pays=pays, perimetre=perimetre, code=code)
+    item = DocReferenceItem(**data, modifie_manuellement=True)
+    session.add(item)
+    session.commit()
+    session.refresh(item)
+    return item
 
 
 @router.get("/synthese", response_model=DocReferenceSynthese)
