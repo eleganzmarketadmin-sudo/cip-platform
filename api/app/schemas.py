@@ -33,6 +33,12 @@ class ObligationCreate(BaseModel):
     echeance: Optional[str] = None
     criticite: str = "Moyenne"
     regulatory_text_id: Optional[int] = None
+    article_ids: Optional[List[int]] = None
+    """Articles du pack réglementaire à référer comme source (demande du
+    15/12/2026) — en plus (pas à la place) du champ libre `article`. Si
+    `article` est vide et que des articles sont fournis, un résumé lisible
+    ("Art. 1, 16") est construit automatiquement côté serveur. Si
+    `regulatory_text_id` est vide, il est déduit du premier article fourni."""
 
 
 class ObligationUpdate(BaseModel):
@@ -41,6 +47,19 @@ class ObligationUpdate(BaseModel):
     responsable: Optional[str] = None
     echeance: Optional[str] = None
     criticite: Optional[str] = None
+
+
+class ObligationSourceArticleOut(BaseModel):
+    """Aperçu d'un article source référencé par une obligation — assez pour
+    afficher la traçabilité (registre ↔ pack réglementaire) sans aller
+    rechercher l'article un par un côté client."""
+
+    id: int
+    numero: str
+    titre_section: Optional[str]
+    regulatory_text_id: int
+    texte_reference: str
+    texte_titre: str
 
 
 class ObligationOut(BaseModel):
@@ -57,6 +76,7 @@ class ObligationOut(BaseModel):
     statut: str
     preuve: Optional[str]
     regulatory_text_id: Optional[int] = None
+    articles: List[ObligationSourceArticleOut] = []
     created_at: datetime
     updated_at: datetime
 

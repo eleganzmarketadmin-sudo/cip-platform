@@ -13,8 +13,13 @@ from sqlmodel import Session, select
 
 from ..database import get_session
 from ..deps import get_current_user
-from ..models import AuditLog, Obligation, User
-from ..schemas import ObligationCreate, ObligationOut, ObligationUpdate
+from ..models import AuditLog, Obligation, ObligationArticleLink, RegulatoryArticle, RegulatoryText, User
+from ..schemas import (
+    ObligationCreate,
+    ObligationOut,
+    ObligationSourceArticleOut,
+    ObligationUpdate,
+)
 
 router = APIRouter(prefix="/obligations", tags=["Conformité réglementaire — Registre des obligations"])
 
@@ -23,6 +28,33 @@ def _log(session: Session, user: User, action: str, detail: str) -> None:
     session.add(
         AuditLog(institution_id=user.institution_id, user_id=user.id, action=action, detail=detail)
     )
+
+
+def _articles_out(session: Session, obligation_id: int) -> List[ObligationSourceArticleOut]:
+    links = session.exec(
+        select(ObligationArticleLink).where(ObligationArticleLink.obligation_id == obligation_id)
+    ).all()
+    out: List[ObligationSourceArticleOut] = []
+    for link in links:
+        article = session.get(RegulatoryArticle, link.regulatory_article_id)
+        if not article:
+            continue  # article supprimé depuis — on n'invente pas une fiche manquante
+        text = session.get(RegulatoryText, article.regulatory_text_id)
+        out.append(ObligationSourceArticleOut(
+            id=article.id,
+            numero=article.numero,
+            titre_section=article.titre_section,
+            regulatory_text_id=article.regulatory_text_id,
+            texte_reference=text.reference if text else "?",
+            texte_titre=text.titre if text else "?",
+        ))
+    return out
+
+
+def _out(session: Session, obligation: Obligation) -> ObligationOut:
+    data = obligation.model_dump()
+    data["articles"] = _articles_out(session, obligation.id)
+    return ObligationOut(**data)
 
 
 @router.get("", response_model=List[ObligationOut])
@@ -37,7 +69,8 @@ def list_obligations(
         query = query.where(Obligation.statut == statut)
     if direction:
         query = query.where(Obligation.direction == direction)
-    return session.exec(query.order_by(Obligation.echeance)).all()
+    rows = session.exec(query.order_by(Obligation.echeance)).all()
+    return [_out(session, o) for o in rows]
 
 
 @router.post("", response_model=ObligationOut, status_code=201)
@@ -50,24 +83,52 @@ def create_obligation(
         select(Obligation).where(Obligation.institution_id == current_user.institution_id)
     ).all()
     reference = payload.reference or f"OB-{len(count) + 1:03d}"
+
+    # Articles sources (demande du 15/12/2026 : « référer 1 ou plusieurs
+    # article de ce document comme référence ») — validés avant toute
+    # écriture, jamais inventés si l'un d'eux n'existe pas.
+    article_ids = payload.article_ids or []
+    articles: List[RegulatoryArticle] = []
+    for aid in article_ids:
+        article = session.get(RegulatoryArticle, aid)
+        if not article:
+            raise HTTPException(status_code=404, detail=f"Article #{aid} introuvable")
+        articles.append(article)
+
+    regulatory_text_id = payload.regulatory_text_id
+    if regulatory_text_id is None and articles:
+        regulatory_text_id = articles[0].regulatory_text_id
+
+    article_label = payload.article
+    if not article_label and articles:
+        article_label = "Art. " + ", ".join(a.numero for a in articles)
+
     obligation = Obligation(
         institution_id=current_user.institution_id,
         reference=reference,
         texte=payload.texte,
         autorite=payload.autorite,
-        article=payload.article,
+        article=article_label,
         direction=payload.direction,
         responsable=payload.responsable,
         echeance=payload.echeance,
         criticite=payload.criticite,
         statut="En analyse",
-        regulatory_text_id=payload.regulatory_text_id,
+        regulatory_text_id=regulatory_text_id,
     )
     session.add(obligation)
-    _log(session, current_user, "obligation.create", f"Création {reference}")
+    session.flush()  # pour obtenir obligation.id avant de créer les liens
+
+    for article in articles:
+        session.add(ObligationArticleLink(obligation_id=obligation.id, regulatory_article_id=article.id))
+
+    detail = f"Création {reference}"
+    if articles:
+        detail += f" (source : {len(articles)} article(s) du pack réglementaire)"
+    _log(session, current_user, "obligation.create", detail)
     session.commit()
     session.refresh(obligation)
-    return obligation
+    return _out(session, obligation)
 
 
 @router.patch("/{obligation_id}", response_model=ObligationOut)
@@ -91,4 +152,4 @@ def update_obligation(
     _log(session, current_user, "obligation.update", f"Mise à jour {obligation.reference}")
     session.commit()
     session.refresh(obligation)
-    return obligation
+    return _out(session, obligation)

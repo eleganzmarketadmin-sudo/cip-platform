@@ -733,7 +733,7 @@ function RegulatoryTextEditForm({text,onSave,onCancel}){
   </div>;
 }
 
-function ArticleCard({article,canEdit,onEdit}){
+function ArticleCard({article,canEdit,onEdit,onCreateObligation}){
   const [expanded,setExpanded] = useState(false);
   const long = (article.contenu||"").length > 220;
   return <div className="article-card">
@@ -745,6 +745,7 @@ function ArticleCard({article,canEdit,onEdit}){
       <div className="article-badges">
         {article.sanction_detectee ? <span className="badge b-red">Sanction</span> : null}
         <Badge>{article.statut_conformite}</Badge>
+        {onCreateObligation && <button className="btn-outline" style={{padding:"4px 8px",fontSize:11}} onClick={()=>onCreateObligation(article)}>+ Obligation</button>}
         {canEdit && <button className="btn-outline" style={{padding:"4px 8px",fontSize:11}} onClick={()=>onEdit(article)}>Corriger</button>}
       </div>
     </div>
@@ -756,11 +757,96 @@ function ArticleCard({article,canEdit,onEdit}){
   </div>;
 }
 
+function ObligationFromSourceModal({text,articles,preselectedIds,onClose,onCreated}){
+  const [form,setForm] = useState({
+    texte: text.titre||"",
+    autorite: text.autorite||"BCC",
+    direction: "Conformité réglementaire",
+    responsable: "",
+    echeance: "",
+    criticite: "Moyenne",
+  });
+  const [selected,setSelected] = useState(new Set(preselectedIds||[]));
+  const [busy,setBusy] = useState(false);
+  const [err,setErr] = useState(null);
+  const [created,setCreated] = useState(null);
+
+  function toggle(id){
+    const next = new Set(selected);
+    if(next.has(id)) next.delete(id); else next.add(id);
+    setSelected(next);
+  }
+
+  async function submit(){
+    setBusy(true); setErr(null);
+    try{
+      const payload = {...form, regulatory_text_id: text.id, article_ids: Array.from(selected)};
+      const o = await apiFetch("/obligations", {method:"POST", body: JSON.stringify(payload)});
+      setCreated(o);
+      onCreated(o);
+    }catch(e){ setErr(e.message); } finally{ setBusy(false); }
+  }
+
+  if(created){
+    return <Modal title="Obligation créée" onClose={onClose}>
+      <div style={{background:"var(--green-bg)",color:"var(--green)",fontSize:13,padding:"10px 12px",borderRadius:8,marginBottom:10}}>✔ {created.reference} — {created.texte}</div>
+      {created.articles.length>0 && <div className="kv"><span className="k">Articles de référence</span><span>{created.articles.map(a=>"Art. "+a.numero).join(", ")}</span></div>}
+      <div style={{fontSize:12.3,color:"var(--muted)",marginTop:8}}>Visible dans le registre des obligations (03 — Conformité réglementaire → onglet « Registre des obligations »), avec un renvoi vers ce texte.</div>
+      <button className="btn" style={{marginTop:14}} onClick={onClose}>Fermer</button>
+    </Modal>;
+  }
+
+  return <Modal title={"Créer une obligation — "+text.reference} onClose={onClose}>
+    {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>{err}</div>}
+    <div className="field"><label>Intitulé de l'obligation</label><input type="text" value={form.texte} onChange={e=>setForm({...form,texte:e.target.value})}/></div>
+    <div className="grid grid-2" style={{gap:10}}>
+      <div className="field"><label>Autorité</label>
+        <select value={form.autorite} onChange={e=>setForm({...form,autorite:e.target.value})}>
+          <option>BCC</option><option>CENAREF</option><option>Loi RDC</option><option>GAFI</option><option>ISO</option>
+        </select>
+      </div>
+      <div className="field"><label>Direction responsable</label>
+        <select value={form.direction} onChange={e=>setForm({...form,direction:e.target.value})}>
+          <option>LBC/FTP</option><option>Conformité réglementaire</option><option>KYC & Éthique</option><option>Administration</option>
+        </select>
+      </div>
+    </div>
+    <div className="grid grid-2" style={{gap:10}}>
+      <div className="field"><label>Responsable</label><input type="text" value={form.responsable} onChange={e=>setForm({...form,responsable:e.target.value})}/></div>
+      <div className="field"><label>Échéance</label><input type="date" value={form.echeance} onChange={e=>setForm({...form,echeance:e.target.value})}/></div>
+    </div>
+    <div className="field"><label>Criticité</label>
+      <select value={form.criticite} onChange={e=>setForm({...form,criticite:e.target.value})}>
+        <option>Élevée</option><option>Moyenne</option><option>Faible</option>
+      </select>
+    </div>
+
+    <div style={{marginTop:12,borderTop:"1px solid var(--border)",paddingTop:10}}>
+      <div style={{fontSize:12.5,fontWeight:700,color:"var(--navy)",marginBottom:6}}>Articles de référence ({selected.size} sélectionné{selected.size>1?"s":""})</div>
+      {articles.length===0 && <div style={{fontSize:12.3,color:"var(--muted)"}}>Aucun article structuré pour ce texte — l'obligation sera liée au texte entier.</div>}
+      <div style={{maxHeight:260,overflowY:"auto",display:"flex",flexDirection:"column",gap:6}}>
+        {articles.map(a=>(
+          <label key={a.id} style={{display:"flex",gap:8,alignItems:"flex-start",background:selected.has(a.id)?"#EAF1FB":"#F7F9FC",borderRadius:7,padding:"7px 9px",cursor:"pointer"}}>
+            <input type="checkbox" checked={selected.has(a.id)} onChange={()=>toggle(a.id)} style={{marginTop:3}}/>
+            <div style={{minWidth:0}}>
+              <div style={{fontSize:12.3,fontWeight:700,color:"var(--navy)"}}>Art. {a.numero}{a.titre_section?" — "+a.titre_section:""}</div>
+              <div style={{fontSize:11.5,color:"var(--muted)"}}>{(a.contenu||"").slice(0,140)}{(a.contenu||"").length>140?"…":""}</div>
+            </div>
+          </label>
+        ))}
+      </div>
+    </div>
+
+    <button className="btn" style={{marginTop:14}} onClick={submit} disabled={busy||!form.texte.trim()}>{busy?"Enregistrement…":"Créer l'obligation"}</button>
+  </Modal>;
+}
+
 function RegulatoryTextPage({text,canEdit,onBack,onTextUpdated}){
   const [articles,setArticles] = useState([]);
   const [loading,setLoading] = useState(true);
   const [editingText,setEditingText] = useState(false);
   const [editingArticle,setEditingArticle] = useState(null);
+  const [obligationArticleIds,setObligationArticleIds] = useState(null); // null = fermé, [] ou [id,...] = ouvert
   const [current,setCurrent] = useState(text);
 
   useEffect(()=>{
@@ -811,7 +897,7 @@ function RegulatoryTextPage({text,canEdit,onBack,onTextUpdated}){
         {loading && <div className="empty">Chargement…</div>}
         {!loading && articles.length===0 && <div className="card empty">Aucun article structuré détecté pour ce texte (voir le résumé ci-dessus).</div>}
         {!loading && articles.length>0 && <div>
-          {articles.map(a=> <ArticleCard key={a.id} article={a} canEdit={canEdit} onEdit={setEditingArticle}/>)}
+          {articles.map(a=> <ArticleCard key={a.id} article={a} canEdit={canEdit} onEdit={setEditingArticle} onCreateObligation={(art)=>setObligationArticleIds([art.id])}/>)}
         </div>}
       </div>
 
@@ -823,7 +909,8 @@ function RegulatoryTextPage({text,canEdit,onBack,onTextUpdated}){
         <div className="kv"><span className="k">Statut</span><span>{current.statut}</span></div>
         {current.lien_source && <div style={{marginTop:10}}><a href={current.lien_source} target="_blank" rel="noopener noreferrer" style={{fontSize:12,color:"var(--orange)",fontWeight:700}}>Voir la source ↗</a></div>}
 
-        {canEdit && !editingText && <button className="btn-outline" style={{marginTop:14,width:"100%"}} onClick={()=>setEditingText(true)}>Corriger les métadonnées du texte</button>}
+        <button className="btn" style={{marginTop:14,width:"100%"}} onClick={()=>setObligationArticleIds([])}>+ Créer une obligation à partir de ce texte</button>
+        {canEdit && !editingText && <button className="btn-outline" style={{marginTop:8,width:"100%"}} onClick={()=>setEditingText(true)}>Corriger les métadonnées du texte</button>}
         {editingText && <RegulatoryTextEditForm text={current} onSave={handleTextSaved} onCancel={()=>setEditingText(false)}/>}
       </div>
     </div>
@@ -831,6 +918,8 @@ function RegulatoryTextPage({text,canEdit,onBack,onTextUpdated}){
     {editingArticle && <Modal title={"Article "+editingArticle.numero} onClose={()=>setEditingArticle(null)}>
       <ArticleEditForm article={editingArticle} onSave={handleArticleSaved} onCancel={()=>setEditingArticle(null)}/>
     </Modal>}
+
+    {obligationArticleIds!==null && <ObligationFromSourceModal text={current} articles={articles} preselectedIds={obligationArticleIds} onClose={()=>setObligationArticleIds(null)} onCreated={()=>{}}/>}
   </div>;
 }
 
@@ -872,7 +961,7 @@ function UploadTextModal({onClose,onImported}){
   </Modal>;
 }
 
-function RegulatoryPackTab(){
+function RegulatoryPackTab({openTextId,onOpenTextConsumed}){
   const user = React.useContext(UserContext);
   const canEdit = canEditRegulatory(user);
   const [textes,setTextes] = useState([]);
@@ -889,6 +978,16 @@ function RegulatoryPackTab(){
     apiFetch("/regulatory-pack").then(setTextes).catch(e=>setErr(e.message)).finally(()=>setLoading(false));
   }
   useEffect(load, []);
+
+  // Traçabilité registre des obligations → pack réglementaire (demande du
+  // 15/12/2026) : quand le registre demande à voir le texte source d'une
+  // obligation, on l'ouvre directement ici dès que la liste est chargée.
+  useEffect(()=>{
+    if(openTextId==null || textes.length===0) return;
+    const found = textes.find(t=>t.id===openTextId);
+    if(found){ setSel(found); setPackFilter("tous"); }
+    onOpenTextConsumed();
+  }, [openTextId, textes]);
 
   const themes = useMemo(()=>Array.from(new Set(textes.map(t=>t.thematique))).sort(), [textes]);
 
@@ -1021,9 +1120,9 @@ function ObligationEditForm({obligation,onSave,onCancel}){
   </div>;
 }
 
-function NewObligationModal({onClose,onCreated}){
+function NewObligationModal({onClose,onCreated,initial}){
   const [textes,setTextes] = useState([]);
-  const [form,setForm] = useState({texte:"",autorite:"BCC",article:"",direction:"Conformité réglementaire",responsable:"",echeance:"",criticite:"Moyenne",regulatory_text_id:""});
+  const [form,setForm] = useState({texte:"",autorite:"BCC",article:"",direction:"Conformité réglementaire",responsable:"",echeance:"",criticite:"Moyenne",regulatory_text_id:"",...(initial||{})});
   const [busy,setBusy] = useState(false);
   const [err,setErr] = useState(null);
 
@@ -1043,6 +1142,7 @@ function NewObligationModal({onClose,onCreated}){
     <div className="field"><label>Intitulé de l'obligation</label><input type="text" value={form.texte} onChange={e=>setForm({...form,texte:e.target.value})}/></div>
     <div className="field"><label>Autorité</label>
       <select value={form.autorite} onChange={e=>setForm({...form,autorite:e.target.value})}>
+        {!["BCC","CENAREF","Loi RDC","GAFI","ISO"].includes(form.autorite) && form.autorite && <option value={form.autorite}>{form.autorite}</option>}
         <option>BCC</option><option>CENAREF</option><option>Loi RDC</option><option>GAFI</option><option>ISO</option>
       </select>
     </div>
@@ -1069,7 +1169,7 @@ function NewObligationModal({onClose,onCreated}){
   </Modal>;
 }
 
-function ObligationsRegistryTab(){
+function ObligationsRegistryTab({onViewSource}){
   const [obligations,setObligations] = useState([]);
   const [loading,setLoading] = useState(true);
   const [err,setErr] = useState(null);
@@ -1106,22 +1206,34 @@ function ObligationsRegistryTab(){
     <div className="card">
       {loading && <div className="empty">Chargement du registre…</div>}
       {!loading && !err && <table>
-        <thead><tr><th>Réf.</th><th>Obligation</th><th>Autorité</th><th>Direction</th><th>Responsable</th><th>Échéance</th><th>Criticité</th><th>Statut</th><th>Preuve</th></tr></thead>
+        <thead><tr><th>Réf.</th><th>Obligation</th><th>Autorité</th><th>Direction</th><th>Source</th><th>Responsable</th><th>Échéance</th><th>Criticité</th><th>Statut</th><th>Preuve</th></tr></thead>
         <tbody>
           {filtered.map(o=>(
             <tr key={o.id} style={{cursor:"pointer"}} onClick={()=>setEditing(o)}>
               <td style={{whiteSpace:"nowrap",fontWeight:700}}>{o.reference}</td>
               <td style={{maxWidth:220}}>{o.texte}</td><td>{o.autorite}</td><td>{o.direction}</td>
+              <td>
+                {o.regulatory_text_id
+                  ? <button className="btn-outline" style={{fontSize:11,padding:"3px 8px"}} onClick={e=>{e.stopPropagation(); onViewSource(o.regulatory_text_id);}}>
+                      {o.articles.length>0 ? (o.articles[0].texte_reference+" — Art. "+o.articles.map(a=>a.numero).join(", ")) : "Voir le texte source"}
+                    </button>
+                  : <span style={{color:"var(--muted)",fontSize:12}}>—</span>}
+              </td>
               <td>{o.responsable||"—"}</td><td>{o.echeance||"—"}</td><td><Badge>{o.criticite}</Badge></td><td><Badge>{o.statut}</Badge></td>
               <td>{o.preuve ? <span style={{fontSize:12}}>{o.preuve}</span> : <span style={{color:"var(--muted)",fontSize:12}}>—</span>}</td>
             </tr>
           ))}
-          {filtered.length===0 && <tr><td colSpan="9" className="empty">Aucune obligation ne correspond.</td></tr>}
+          {filtered.length===0 && <tr><td colSpan="10" className="empty">Aucune obligation ne correspond.</td></tr>}
         </tbody>
       </table>}
     </div>
     {showNew && <NewObligationModal onClose={()=>setShowNew(false)} onCreated={handleCreated}/>}
     {editing && <Modal title={editing.reference} onClose={()=>setEditing(null)}>
+      {editing.regulatory_text_id && <div style={{marginBottom:10}}>
+        <button className="btn-outline" style={{fontSize:12}} onClick={()=>onViewSource(editing.regulatory_text_id)}>
+          ↗ Voir le texte source{editing.articles.length>0?" — Art. "+editing.articles.map(a=>a.numero).join(", "):""}
+        </button>
+      </div>}
       <ObligationEditForm obligation={editing} onSave={handleUpdated} onCancel={()=>setEditing(null)}/>
     </Modal>}
   </div>;
@@ -1131,6 +1243,12 @@ function ObligationsRegistryTab(){
 
 function Reglementaire(){
   const [tab,setTab] = useState("registre");
+  const [openTextId,setOpenTextId] = useState(null);
+
+  function viewSource(textId){
+    setOpenTextId(textId);
+    setTab("pack");
+  }
 
   const tabs = [
     {id:"pack",label:"Pack réglementaire RDC"},
@@ -1146,7 +1264,7 @@ function Reglementaire(){
     <p className="page-desc">Transformer les textes et attentes du régulateur en obligations, responsables, échéances et preuves.</p>
     <Tabs tabs={tabs} active={tab} onChange={setTab}/>
 
-    {tab==="pack" && <RegulatoryPackTab/>}
+    {tab==="pack" && <RegulatoryPackTab openTextId={openTextId} onOpenTextConsumed={()=>setOpenTextId(null)}/>}
 
     {tab==="veille" && <div>
       <StatusBanner level="partial"/>
@@ -1173,7 +1291,7 @@ function Reglementaire(){
       </div>
     </div>}
 
-    {tab==="registre" && <ObligationsRegistryTab/>}
+    {tab==="registre" && <ObligationsRegistryTab onViewSource={viewSource}/>}
 
     {tab==="reporting" && <div>
       <StatusBanner level="partial"/>
@@ -1514,8 +1632,16 @@ function AttachmentsSection({itemId,canEdit}){
   </div>;
 }
 
+const DOCREF_PERIMETRE_TO_DIRECTION = {
+  "LBC-FTP": "LBC/FTP",
+  "Conformité réglementaire": "Conformité réglementaire",
+  "KYC et Éthique": "KYC & Éthique",
+  "Pilotage transversal": "Administration",
+};
+
 function DocReferenceDetailModal({item,canEdit,onClose,onSaved}){
   const [editing,setEditing] = useState(false);
+  const [showObligation,setShowObligation] = useState(false);
   return <Modal title={item.code+" — "+item.referentiel_document} onClose={onClose}>
     <div style={{display:"flex",gap:8,marginBottom:10,flexWrap:"wrap"}}>
       <PorteeBadge portee={item.portee}/>
@@ -1535,10 +1661,22 @@ function DocReferenceDetailModal({item,canEdit,onClose,onSaved}){
     <div className="kv"><span className="k">Date de validation</span><span>{item.date_validation||"—"}</span></div>
     <div className="kv"><span className="k">Emplacement / observations</span><span className="wrap-cell" style={{maxWidth:260,textAlign:"right"}}>{item.emplacement_observations||"—"}</span></div>
 
-    {canEdit && !editing && <button className="btn-outline" style={{marginTop:12,width:"100%"}} onClick={()=>setEditing(true)}>Mettre à jour la collecte</button>}
+    <button className="btn-outline" style={{marginTop:12,width:"100%"}} onClick={()=>setShowObligation(true)}>+ Créer une obligation à partir de ce document</button>
+    {canEdit && !editing && <button className="btn-outline" style={{marginTop:8,width:"100%"}} onClick={()=>setEditing(true)}>Mettre à jour la collecte</button>}
     {editing && <div style={{marginTop:12}}><DocReferenceEditForm item={item} onSave={(u)=>{onSaved(u);setEditing(false);}} onCancel={()=>setEditing(false)}/></div>}
 
     <AttachmentsSection itemId={item.id} canEdit={canEdit}/>
+
+    {showObligation && <NewObligationModal
+      onClose={()=>setShowObligation(false)}
+      onCreated={()=>setShowObligation(false)}
+      initial={{
+        texte: item.referentiel_document,
+        autorite: item.autorite_proprietaire || "BCC",
+        article: item.reference_identifiant || "",
+        direction: DOCREF_PERIMETRE_TO_DIRECTION[item.perimetre] || "Conformité réglementaire",
+      }}
+    />}
   </Modal>;
 }
 

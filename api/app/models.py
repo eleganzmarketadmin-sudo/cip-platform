@@ -77,6 +77,21 @@ class Obligation(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 
 
+class ObligationArticleLink(SQLModel, table=True):
+    """Lien structuré entre une obligation et un ou plusieurs articles sources
+    du pack réglementaire (demande du 15/12/2026 : « en créant on doit avoir
+    la possibilité de référer 1 ou plusieurs article de ce document comme
+    référence »). Complète le champ libre `Obligation.article` (conservé pour
+    les obligations saisies sans lien vers le pack réglementaire) sans le
+    remplacer : une obligation créée depuis le pack a les deux — le texte
+    libre (résumé lisible, ex. "Art. 1, 16") ET ce lien structuré (permettant
+    de retrouver/afficher le contenu exact des articles)."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    obligation_id: int = Field(foreign_key="obligation.id", index=True)
+    regulatory_article_id: int = Field(foreign_key="regulatoryarticle.id", index=True)
+
+
 class AuditLog(SQLModel, table=True):
     """Journal d'audit infalsifiable des actions sensibles (rubrique 36/45)."""
 
