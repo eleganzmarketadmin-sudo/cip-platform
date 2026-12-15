@@ -49,6 +49,7 @@ h1.page-title{font-size:21px;margin:0 0 4px 0;color:var(--navy);}
 .kpi-value{font-size:27px;font-weight:700;color:var(--navy);margin-top:6px;}
 .kpi-sub{font-size:11.5px;margin-top:6px;}
 table{width:100%;border-collapse:collapse;font-size:12.8px;}
+.table-fixed{table-layout:fixed;}
 th{text-align:left;color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.3px;padding:8px 10px;border-bottom:1px solid var(--border);}
 td{padding:9px 10px;border-bottom:1px solid #EEF1F5;vertical-align:middle;}
 tr:last-child td{border-bottom:none;}
@@ -937,13 +938,22 @@ function RegulatoryPackTab(){
     {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>Connexion à l'API impossible : {err}</div>}
     <div className="card">
       {loading && <div className="empty">Chargement du pack réglementaire…</div>}
-      {!loading && !err && <table>
-        <thead><tr><th style={{width:150}}>Référence</th><th>Objet</th><th>Origine</th><th>Thématique</th><th>Articles</th><th>Confiance</th><th></th></tr></thead>
+      {!loading && !err && <table className="table-fixed">
+        <colgroup>
+          <col style={{width:"13%"}}/>
+          <col style={{width:"37%"}}/>
+          <col style={{width:"15%"}}/>
+          <col style={{width:"15%"}}/>
+          <col style={{width:"7%"}}/>
+          <col style={{width:"10%"}}/>
+          <col style={{width:"3%"}}/>
+        </colgroup>
+        <thead><tr><th>Référence</th><th>Objet</th><th>Origine</th><th>Thématique</th><th>Articles</th><th>Confiance</th><th></th></tr></thead>
         <tbody>
           {filtered.map(t=>(
             <tr key={t.id} style={{cursor:"pointer"}} onClick={()=>setSel(t)}>
-              <td className="wrap-cell" style={{fontWeight:700,maxWidth:150}}>{t.reference}</td>
-              <td className="wrap-cell" style={{maxWidth:280}}>{t.titre}</td>
+              <td className="wrap-cell" style={{fontWeight:700}}>{t.reference}</td>
+              <td className="wrap-cell">{t.titre}</td>
               <td><PackOrigineBadge pack={t.pack}/></td>
               <td><Badge>{t.thematique}</Badge></td>
               <td>{t.nb_articles}</td>
