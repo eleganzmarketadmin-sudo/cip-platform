@@ -263,6 +263,10 @@ const API_BASE = "https://cip-api-production-50e23676.up.railway.app";
 const EDIT_ROLES = ["admin_fonctionnel","responsable_reglementaire","admin_technique"];
 const USER_ADMIN_ROLES = ["admin_fonctionnel","admin_technique"];
 const DOCREF_EDIT_ROLES = ["admin_fonctionnel","admin_technique","responsable_reglementaire","responsable_lbcftp","responsable_kyc"];
+// Demande du 15/12/2026 : « regrouper [les exports] sous un menu dédié [...]
+// qu'on peut extraire que par les responsables des départements et ou
+// directeur » — mêmes rôles côté serveur, voir api/app/deps.py EXPORT_ROLES.
+const EXPORT_ROLES = ["admin_fonctionnel","responsable_reglementaire","responsable_lbcftp","responsable_kyc"];
 const ROLE_LABELS = {
   admin_fonctionnel: "Admin fonctionnel",
   responsable_lbcftp: "Responsable LBC/FTP",
@@ -303,6 +307,7 @@ async function apiFetch(path, opts={}){
 function canEditRegulatory(user){ return !!user && EDIT_ROLES.includes(user.role); }
 function canManageUsers(user){ return !!user && USER_ADMIN_ROLES.includes(user.role); }
 function canEditDocReference(user){ return !!user && DOCREF_EDIT_ROLES.includes(user.role); }
+function canExportReports(user){ return !!user && EXPORT_ROLES.includes(user.role); }
 
 const UserContext = React.createContext(null);
 
@@ -1208,9 +1213,8 @@ function ObligationsRegistryTab({onViewSource}){
       <SearchBox value={q} onChange={setQ} placeholder="Rechercher une obligation, un responsable…"/>
       <button className="btn" onClick={()=>setShowNew(true)}>+ Nouvelle obligation</button>
       <button className="btn-outline" onClick={load}>Rafraîchir</button>
-      <span style={{flex:1}}/>
-      <ExportButtons basePath="/obligations" baseFilename="registre-obligations"/>
     </Toolbar>
+    <div style={{fontSize:11.5,color:"var(--muted)",marginBottom:10}}>Les exports Excel/PDF de ce tableau sont regroupés dans <b>09 — Rapports &amp; statistiques → Centre d'export</b>.</div>
     {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>Connexion à l'API impossible : {err}</div>}
     <div className="card">
       {loading && <div className="empty">Chargement du registre…</div>}
@@ -1266,6 +1270,8 @@ function mailtoRelance(report){
 }
 
 function RegulatoryReportDetailModal({report,canEdit,onClose,onUpdated,onSubmitted}){
+  const user = React.useContext(UserContext);
+  const canExport = canExportReports(user);
   const [form,setForm] = useState({
     email_responsable: report.email_responsable||"", responsable_nom: report.responsable_nom||"",
     prochaine_echeance: report.prochaine_echeance||"", jours_relance: report.jours_relance||"7,1",
@@ -1339,7 +1345,7 @@ function RegulatoryReportDetailModal({report,canEdit,onClose,onUpdated,onSubmitt
       {mailLink ? <a className="btn-outline" href={mailLink} style={{textDecoration:"none",textAlign:"center"}}>✉ Relancer par email</a>
         : <span style={{fontSize:11.5,color:"var(--muted)"}}>Aucun email de responsable renseigné — impossible de préparer une relance.</span>}
       {canEdit && !showSubmit && <button className="btn-outline" onClick={()=>setShowSubmit(true)}>✓ Marquer comme soumis</button>}
-      <button className="btn-outline" onClick={()=>downloadApiFile("/regulatory-reports/"+report.id+"/export.pdf", "rapport-"+report.code+".pdf").catch(e=>alert("Export impossible : "+e.message))}>⬇ Fiche PDF</button>
+      {canExport && <button className="btn-outline" onClick={()=>downloadApiFile("/regulatory-reports/"+report.id+"/export.pdf", "rapport-"+report.code+".pdf").catch(e=>alert("Export impossible : "+e.message))}>⬇ Fiche PDF</button>}
     </div>
 
     {showSubmit && <div className="card" style={{marginTop:10,background:"#F7F9FC"}}>
@@ -1434,9 +1440,8 @@ function RegulatoryReportsTab(){
       </select>
       {canEdit && <button className="btn" onClick={()=>setShowAdd(true)}>+ Nouveau rapport</button>}
       <button className="btn-outline" onClick={load}>Rafraîchir</button>
-      <span style={{flex:1}}/>
-      <ExportButtons basePath="/regulatory-reports" baseFilename="rapports-reglementaires" params={{departement, statut}}/>
     </Toolbar>
+    <div style={{fontSize:11.5,color:"var(--muted)",marginBottom:10}}>Les exports Excel/PDF de ce tableau sont regroupés dans <b>09 — Rapports &amp; statistiques → Centre d'export</b>.</div>
     {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>Connexion à l'API impossible : {err}</div>}
     <div className="card">
       {loading && <div className="empty">Chargement du calendrier des rapports…</div>}
@@ -2154,9 +2159,8 @@ function BibliothequeReglementaireTab(){
         {canEdit && <button className="btn" onClick={()=>setShowAdd(true)}>+ Ajouter un document</button>}
         <button className="btn-outline" onClick={load}>Rafraîchir</button>
         {anyColFilter && <button className="btn-outline" onClick={()=>setColFilters({code:"",document:"",portee:"",priorite:"",statut:"",responsable:""})}>Effacer les filtres</button>}
-        <span style={{flex:1}}/>
-        <ExportButtons basePath="/doc-reference" baseFilename={"bibliotheque-reglementaire-"+selectedPays} params={{pays:selectedPays, perimetre}}/>
       </Toolbar>
+      <div style={{fontSize:11.5,color:"var(--muted)",marginBottom:10}}>Les exports Excel/PDF de ce tableau sont regroupés dans <b>09 — Rapports &amp; statistiques → Centre d'export</b>.</div>
 
       <div className="card">
         <table className="table-fixed">
@@ -2351,6 +2355,64 @@ function Academy(){
 
 /* ============================= PAGE : RAPPORTS ============================= */
 
+function ExportCenterCard({title,description,children}){
+  return <div className="card" style={{marginBottom:12}}>
+    <div style={{fontWeight:700,fontSize:13.5,color:"var(--navy)",marginBottom:2}}>{title}</div>
+    <div style={{fontSize:12,color:"var(--muted)",marginBottom:10}}>{description}</div>
+    <div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}>{children}</div>
+  </div>;
+}
+
+function CentreExport(){
+  const user = React.useContext(UserContext);
+  const allowed = canExportReports(user);
+  const [departement,setDepartement] = useState("");
+  const [departements,setDepartements] = useState([]);
+  const [pays,setPays] = useState("RDC");
+
+  useEffect(()=>{
+    if(!allowed) return;
+    apiFetch("/regulatory-reports/departements").then(setDepartements).catch(()=>{});
+  }, [allowed]);
+
+  return <div className="card" style={{marginTop:16}}>
+    <div className="section-title">Centre d'export — rapports et tableaux de la plateforme</div>
+    {!allowed && <div style={{background:"var(--amber-bg)",color:"#8A6400",fontSize:12.5,padding:"10px 12px",borderRadius:7}}>
+      ⚠ Accès réservé aux responsables de département (LBC/FTP, Conformité réglementaire, KYC &amp; Éthique) et à la direction.
+      Votre rôle actuel ({ROLE_LABELS[user?.role]||user?.role}) ne permet pas d'extraire ces tableaux — contactez un responsable ou un admin fonctionnel si besoin.
+    </div>}
+    {allowed && <div style={{marginTop:6}}>
+      <ExportCenterCard
+        title="Calendrier des rapports réglementaires"
+        description="Liste des rapports/déclarations périodiques, échéances, statuts de relance et responsables désignés."
+      >
+        <select value={departement} onChange={e=>setDepartement(e.target.value)}>
+          <option value="">Tous les départements</option>
+          {departements.map(d=> <option key={d} value={d}>{d}</option>)}
+        </select>
+        <ExportButtons basePath="/regulatory-reports" baseFilename="rapports-reglementaires" params={{departement}}/>
+      </ExportCenterCard>
+
+      <ExportCenterCard
+        title="Registre des obligations réglementaires"
+        description="Obligations suivies, direction responsable, échéance, criticité, statut et source (texte/articles liés)."
+      >
+        <ExportButtons basePath="/obligations" baseFilename="registre-obligations"/>
+      </ExportCenterCard>
+
+      <ExportCenterCard
+        title="Bibliothèque réglementaire (référentiel documentaire par pays)"
+        description="Inventaire des référentiels/textes à collecter, priorité et statut de collecte, par pays."
+      >
+        <select value={pays} onChange={e=>setPays(e.target.value)}>
+          <option value="RDC">République démocratique du Congo (RDC)</option>
+        </select>
+        <ExportButtons basePath="/doc-reference" baseFilename={"bibliotheque-reglementaire-"+pays} params={{pays}}/>
+      </ExportCenterCard>
+    </div>}
+  </div>;
+}
+
 function Rapports(){
   const data = [62,58,65,70,68,74,71,77,80,76,81,tauxCourant()];
   function tauxCourant(){ return 83; }
@@ -2375,11 +2437,7 @@ function Rapports(){
       <KPI label="Recommandations clôturées" value="71%" sub="sur 12 mois" />
       <KPI label="Risque résiduel moyen" value="Moyen" sub="stable vs trimestre précédent"/>
     </div>
-    <div className="toolbar" style={{marginTop:16}}>
-      <button className="btn-outline">Exporter Excel</button>
-      <button className="btn-outline">Exporter PDF</button>
-      <button className="btn-outline">Exporter PowerPoint</button>
-    </div>
+    <CentreExport/>
   </div>;
 }
 

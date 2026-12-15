@@ -23,7 +23,7 @@ from fastapi.responses import Response
 from sqlmodel import Session, select
 
 from ..database import get_session
-from ..deps import get_current_user, require_role
+from ..deps import EXPORT_ROLES, get_current_user, require_role
 from ..export_utils import build_pdf_fiche, build_pdf_table, build_xlsx_table
 from ..models import RegulatoryReport, RegulatoryReportHistory, User
 from ..schemas import (
@@ -294,8 +294,11 @@ def export_xlsx(
     departement: Optional[str] = None,
     statut: Optional[str] = None,
     session: Session = Depends(get_session),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(*EXPORT_ROLES)),
 ):
+    """Réservé aux responsables de département et à la direction (rubrique
+    65 — demande du 15/12/2026 : « qu'on peut extraire que par les
+    responsables des départements et ou directeur »)."""
     reports = list_reports(departement=departement, organisme=None, statut=statut, q=None, session=session, current_user=current_user)
     rows = []
     for o in reports:
@@ -318,7 +321,7 @@ def export_pdf(
     departement: Optional[str] = None,
     statut: Optional[str] = None,
     session: Session = Depends(get_session),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(*EXPORT_ROLES)),
 ):
     reports = list_reports(departement=departement, organisme=None, statut=statut, q=None, session=session, current_user=current_user)
     rows = []
@@ -346,7 +349,7 @@ def export_pdf(
 def export_fiche_pdf(
     report_id: int,
     session: Session = Depends(get_session),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(*EXPORT_ROLES)),
 ):
     report = session.get(RegulatoryReport, report_id)
     if not report:

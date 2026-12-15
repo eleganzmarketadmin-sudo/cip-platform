@@ -35,6 +35,19 @@ def get_current_user(
     return user
 
 
+# Rôles autorisés à extraire (télécharger) les tableaux/rapports de la
+# plateforme en Excel/PDF (demande du 15/12/2026 : « regrouper [les exports]
+# sous un menu dédié [...] qu'on peut extraire que par les responsables des
+# départements et ou directeur »). admin_fonctionnel porte le rôle de
+# direction (voir le compte de démonstration "Directeur de la Conformité").
+EXPORT_ROLES = (
+    "admin_fonctionnel",
+    "responsable_reglementaire",
+    "responsable_lbcftp",
+    "responsable_kyc",
+)
+
+
 def require_role(*roles: str):
     def checker(user: User = Depends(get_current_user)) -> User:
         if user.role not in roles:

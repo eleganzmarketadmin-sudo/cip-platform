@@ -18,7 +18,7 @@ from fastapi.responses import Response
 from sqlmodel import Session, select
 
 from ..database import get_session
-from ..deps import get_current_user, require_role
+from ..deps import EXPORT_ROLES, get_current_user, require_role
 from ..export_utils import build_pdf_table, build_xlsx_table
 from ..models import DocReferenceAttachment, DocReferenceItem, User
 from ..schemas import (
@@ -184,7 +184,7 @@ def export_docref_xlsx(
     pays: str = "RDC",
     perimetre: Optional[str] = None,
     session: Session = Depends(get_session),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(*EXPORT_ROLES)),
 ):
     """Demande du 15/12/2026 : « rajouter une option de téléchargement [...]
     étaler aux besoins de notre plateforme » — export de la bibliothèque
@@ -204,7 +204,7 @@ def export_docref_pdf(
     pays: str = "RDC",
     perimetre: Optional[str] = None,
     session: Session = Depends(get_session),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(*EXPORT_ROLES)),
 ):
     from datetime import datetime as _dt
 

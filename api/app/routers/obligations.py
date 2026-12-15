@@ -13,7 +13,7 @@ from fastapi.responses import Response
 from sqlmodel import Session, select
 
 from ..database import get_session
-from ..deps import get_current_user
+from ..deps import EXPORT_ROLES, get_current_user, require_role
 from ..export_utils import build_pdf_table, build_xlsx_table
 from ..models import AuditLog, Obligation, ObligationArticleLink, RegulatoryArticle, RegulatoryText, User
 from ..schemas import (
@@ -90,11 +90,14 @@ def export_obligations_xlsx(
     statut: Optional[str] = None,
     direction: Optional[str] = None,
     session: Session = Depends(get_session),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(*EXPORT_ROLES)),
 ):
     """Demande du 15/12/2026 : « rajouter une option de téléchargement [...]
     étaler aux besoins de notre plateforme » — export du registre des
-    obligations, au même format que celui des rapports réglementaires."""
+    obligations, au même format que celui des rapports réglementaires.
+    Réservé aux responsables de département et à la direction (même
+    demande, complétée le 15/12/2026 : « qu'on peut extraire que par les
+    responsables des départements et ou directeur »)."""
     obligations = list_obligations(statut=statut, direction=direction, session=session, current_user=current_user)
     rows = [_obligation_export_row(o) for o in obligations]
     content = build_xlsx_table("Registre des obligations", _OBLIG_EXPORT_HEADERS, rows)
@@ -110,7 +113,7 @@ def export_obligations_pdf(
     statut: Optional[str] = None,
     direction: Optional[str] = None,
     session: Session = Depends(get_session),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(*EXPORT_ROLES)),
 ):
     obligations = list_obligations(statut=statut, direction=direction, session=session, current_user=current_user)
     rows = [_obligation_export_row(o) for o in obligations]
