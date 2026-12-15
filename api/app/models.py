@@ -188,6 +188,33 @@ class RegulatoryText(SQLModel, table=True):
     updated_at: Optional[datetime] = Field(default=None)
 
 
+class RegulatoryTextAttachment(SQLModel, table=True):
+    """Fichier PDF source réellement rattaché à un RegulatoryText (rubrique 65).
+
+    Demande du 15/12/2026 : « pourriez vous charger ou joindre le fichier pdf
+    correspondant à chaque texte ». Jusqu'ici, `RegulatoryText.source_fichier`
+    ne conservait que le NOM du fichier (voir routers/regulatory_pack.py,
+    endpoint /upload, qui extrait le texte puis supprime le PDF temporaire) —
+    les octets du PDF n'étaient jamais persistés. Cette table comble ce manque :
+    un seul PDF par texte (le plus récent prévaut), stocké directement en base
+    (colonne bytes) plutôt que sur un volume disque séparé, pour rester
+    compatible avec le mécanisme d'import en masse au démarrage déjà utilisé
+    ailleurs (voir regulatory_pdf_attachment_loader.py).
+
+    Lien explicite uniquement (honnêteté réglementaire, rubrique 53) : un
+    `RegulatoryText` sans ligne correspondante ici n'a simplement pas encore de
+    PDF joint — jamais de correspondance devinée automatiquement.
+    """
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    regulatory_text_id: int = Field(foreign_key="regulatorytext.id", index=True, unique=True)
+    nom_fichier: str = Field(description="Nom du fichier PDF tel que fourni (affiché et utilisé pour le téléchargement)")
+    content_type: str = Field(default="application/pdf")
+    taille_octets: int
+    contenu: bytes = Field(sa_column=Column(LargeBinary))
+    importe_le: datetime = Field(default_factory=datetime.utcnow)
+
+
 class RegulatoryArticle(SQLModel, table=True):
     """Découpage article par article (ou section/point pour les textes qui n'ont
     pas de structure en articles) d'un RegulatoryText — Niveau 2 du prompt

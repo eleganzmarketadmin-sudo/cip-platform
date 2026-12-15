@@ -55,6 +55,13 @@ class Settings:
     run_bulk_import_regulatory_reports: bool = (
         os.getenv("CIP_RUN_BULK_IMPORT_RAPPORTS", "false").lower() == "true"
     )
+    # Déclenche une fois (au démarrage) l'import des PDF sources du pack BCC,
+    # commités dans app/data/regulatory_pdf_attachments/ (demande du
+    # 15/12/2026 : « joindre le fichier pdf correspondant à chaque texte »).
+    # Voir app/regulatory_pdf_attachment_loader.py.
+    run_bulk_import_pdf_attachments: bool = (
+        os.getenv("CIP_RUN_BULK_IMPORT_PDF_ATTACHMENTS", "false").lower() == "true"
+    )
 
 
 settings = Settings()

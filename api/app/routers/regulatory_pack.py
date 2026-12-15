@@ -19,15 +19,16 @@ import tempfile
 from datetime import datetime
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
 from sqlmodel import Session, select
 
 from .. import ingestion
 from ..database import get_session
 from ..deps import get_current_user, require_role
-from ..models import AuditLog, Obligation, RegulatoryArticle, RegulatoryText, User
+from ..models import AuditLog, Obligation, RegulatoryArticle, RegulatoryText, RegulatoryTextAttachment, User
 from ..schemas import (
     IngestionSummary,
+    RegulatoryTextAttachmentOut,
     RegulatoryTextCreate,
     RegulatoryTextDependencies,
     RegulatoryTextOut,
@@ -41,6 +42,30 @@ EDIT_ROLES = ("admin_fonctionnel", "responsable_reglementaire", "admin_technique
 
 def _log(session: Session, user: User, action: str, detail: str) -> None:
     session.add(AuditLog(institution_id=user.institution_id, user_id=user.id, action=action, detail=detail))
+
+
+def _texts_with_pdf_flag(session: Session, texts: List[RegulatoryText]) -> List[dict]:
+    """Ajoute `pdf_disponible` (voir RegulatoryTextAttachment, demande du
+    15/12/2026) à une liste de textes, sans alourdir d'une requête par texte :
+    une seule requête pour savoir quels id ont un PDF joint."""
+    ids = [t.id for t in texts if t.id is not None]
+    attached_ids = set()
+    if ids:
+        attached_ids = set(session.exec(
+            select(RegulatoryTextAttachment.regulatory_text_id).where(
+                RegulatoryTextAttachment.regulatory_text_id.in_(ids)
+            )
+        ).all())
+    out = []
+    for t in texts:
+        d = t.model_dump()
+        d["pdf_disponible"] = t.id in attached_ids
+        out.append(d)
+    return out
+
+
+def _text_with_pdf_flag(session: Session, text: RegulatoryText) -> dict:
+    return _texts_with_pdf_flag(session, [text])[0]
 
 
 @router.get("", response_model=List[RegulatoryTextOut])
@@ -58,7 +83,7 @@ def list_regulatory_texts(
         query = query.where(RegulatoryText.statut == statut)
     if niveau_confiance:
         query = query.where(RegulatoryText.niveau_confiance == niveau_confiance)
-    return session.exec(query.order_by(RegulatoryText.date_publication)).all()
+    return _texts_with_pdf_flag(session, session.exec(query.order_by(RegulatoryText.date_publication)).all())
 
 
 @router.get("/textes-manquants", response_model=List[RegulatoryTextOut])
@@ -73,7 +98,7 @@ def list_missing_texts(
     doit précéder un chemin paramétré en FastAPI pour ne pas être intercepté."""
 
     query = select(RegulatoryText).where(RegulatoryText.niveau_confiance == "non_confirme")
-    return session.exec(query.order_by(RegulatoryText.reference)).all()
+    return _texts_with_pdf_flag(session, session.exec(query.order_by(RegulatoryText.reference)).all())
 
 
 @router.get("/{text_id}", response_model=RegulatoryTextOut)
@@ -84,10 +109,8 @@ def get_regulatory_text(
 ):
     text = session.get(RegulatoryText, text_id)
     if not text:
-        from fastapi import HTTPException
-
         raise HTTPException(status_code=404, detail="Texte réglementaire introuvable")
-    return text
+    return _text_with_pdf_flag(session, text)
 
 
 @router.get("/{text_id}/dependances", response_model=RegulatoryTextDependencies)
@@ -118,7 +141,7 @@ def get_regulatory_text_dependencies(
     # moment de valider la réponse contre response_model, alors qu'une
     # construction manuelle de ce schéma depuis des objets ORM échoue (Pydantic
     # exige un dict ou une instance du schéma, pas un objet SQLModel).
-    return {"texte": text, "obligations": obligations}
+    return {"texte": _text_with_pdf_flag(session, text), "obligations": obligations}
 
 
 # ---------------------------------------------------------------------------
@@ -146,7 +169,7 @@ def create_regulatory_text(
     _log(session, current_user, "regulatory_text.create", f"Création manuelle {text.reference}")
     session.commit()
     session.refresh(text)
-    return text
+    return _text_with_pdf_flag(session, text)
 
 
 @router.patch("/{text_id}", response_model=RegulatoryTextOut)
@@ -167,7 +190,107 @@ def update_regulatory_text(
     _log(session, current_user, "regulatory_text.update", f"Correction {text.reference} (id={text.id})")
     session.commit()
     session.refresh(text)
-    return text
+    return _text_with_pdf_flag(session, text)
+
+
+# ---------------------------------------------------------------------------
+# PDF source joint (demande du 15/12/2026) : « pourriez vous charger ou
+# joindre le fichier pdf correspondant à chaque texte ». Jusqu'ici seul le NOM
+# du fichier était conservé (`RegulatoryText.source_fichier`) ; ces endpoints
+# donnent accès aux octets eux-mêmes, qu'ils aient été importés en masse (voir
+# regulatory_pdf_attachment_loader.py, au démarrage) ou déposés un par un ici
+# (comme pour /upload ci-dessus, « comme ailleurs »).
+# ---------------------------------------------------------------------------
+
+@router.get("/{text_id}/attachment", response_model=RegulatoryTextAttachmentOut)
+def get_regulatory_text_attachment(
+    text_id: int,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    attachment = session.exec(
+        select(RegulatoryTextAttachment).where(RegulatoryTextAttachment.regulatory_text_id == text_id)
+    ).first()
+    if not attachment:
+        raise HTTPException(status_code=404, detail="Aucun PDF source n'est joint à ce texte")
+    return attachment
+
+
+@router.get("/{text_id}/attachment/download")
+def download_regulatory_text_attachment(
+    text_id: int,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    attachment = session.exec(
+        select(RegulatoryTextAttachment).where(RegulatoryTextAttachment.regulatory_text_id == text_id)
+    ).first()
+    if not attachment:
+        raise HTTPException(status_code=404, detail="Aucun PDF source n'est joint à ce texte")
+    safe_name = attachment.nom_fichier.replace('"', "'")
+    return Response(
+        content=attachment.contenu,
+        media_type=attachment.content_type,
+        headers={"Content-Disposition": f'inline; filename="{safe_name}"'},
+    )
+
+
+@router.post("/{text_id}/attachment", response_model=RegulatoryTextAttachmentOut, status_code=201)
+async def upload_regulatory_text_attachment(
+    text_id: int,
+    fichier: UploadFile = File(...),
+    session: Session = Depends(get_session),
+    current_user: User = Depends(require_role(*EDIT_ROLES)),
+):
+    text = session.get(RegulatoryText, text_id)
+    if not text:
+        raise HTTPException(status_code=404, detail="Texte réglementaire introuvable")
+    if not fichier.filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="Seuls les fichiers PDF sont pris en charge")
+
+    content = await fichier.read()
+    attachment = session.exec(
+        select(RegulatoryTextAttachment).where(RegulatoryTextAttachment.regulatory_text_id == text_id)
+    ).first()
+    if attachment:
+        attachment.nom_fichier = fichier.filename
+        attachment.content_type = fichier.content_type or "application/pdf"
+        attachment.taille_octets = len(content)
+        attachment.contenu = content
+        attachment.importe_le = datetime.utcnow()
+    else:
+        attachment = RegulatoryTextAttachment(
+            regulatory_text_id=text_id,
+            nom_fichier=fichier.filename,
+            content_type=fichier.content_type or "application/pdf",
+            taille_octets=len(content),
+            contenu=content,
+        )
+    session.add(attachment)
+    _log(
+        session, current_user, "regulatory_text.attachment.upload",
+        f"PDF joint : {fichier.filename} ({len(content)} octets, texte id={text_id})",
+    )
+    session.commit()
+    session.refresh(attachment)
+    return attachment
+
+
+@router.delete("/{text_id}/attachment", status_code=204)
+def delete_regulatory_text_attachment(
+    text_id: int,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(require_role(*EDIT_ROLES)),
+):
+    attachment = session.exec(
+        select(RegulatoryTextAttachment).where(RegulatoryTextAttachment.regulatory_text_id == text_id)
+    ).first()
+    if not attachment:
+        raise HTTPException(status_code=404, detail="Aucun PDF source n'est joint à ce texte")
+    session.delete(attachment)
+    _log(session, current_user, "regulatory_text.attachment.delete", f"Suppression du PDF joint (texte id={text_id})")
+    session.commit()
+    return None
 
 
 # ---------------------------------------------------------------------------

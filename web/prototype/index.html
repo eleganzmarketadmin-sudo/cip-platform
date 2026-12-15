@@ -1008,6 +1008,12 @@ function RegulatoryTextPage({text,canEdit,onBack,onTextUpdated}){
         <div className="kv"><span className="k">Statut</span><span>{current.statut}</span></div>
         {current.lien_source && <div style={{marginTop:10}}><a href={current.lien_source} target="_blank" rel="noopener noreferrer" style={{fontSize:12,color:"var(--orange)",fontWeight:700}}>Voir la source ↗</a></div>}
 
+        {current.pdf_disponible && <button
+          className="btn-outline"
+          style={{marginTop:10,width:"100%"}}
+          onClick={()=>downloadApiFile("/regulatory-pack/"+current.id+"/attachment/download", (current.source_fichier||current.reference+".pdf")).catch(e=>alert("Téléchargement impossible : "+e.message))}
+        >📄 Télécharger le PDF source</button>}
+
         <button className="btn" style={{marginTop:14,width:"100%"}} onClick={()=>setObligationArticleIds([])}>+ Créer une obligation à partir de ce texte</button>
         {canEdit && !editingText && <button className="btn-outline" style={{marginTop:8,width:"100%"}} onClick={()=>setEditingText(true)}>Corriger les métadonnées du texte</button>}
         {editingText && <RegulatoryTextEditForm text={current} onSave={handleTextSaved} onCancel={()=>setEditingText(false)}/>}
@@ -1164,7 +1170,7 @@ function RegulatoryPackTab({openTextId,onOpenTextConsumed}){
         <tbody>
           {sorted.map(t=>(
             <tr key={t.id} style={{cursor:"pointer"}} onClick={()=>setSel(t)}>
-              <td className="wrap-cell" style={{fontWeight:700}}>{t.reference}</td>
+              <td className="wrap-cell" style={{fontWeight:700}}>{t.reference}{t.pdf_disponible && <span title="PDF source joint" style={{marginLeft:6,fontSize:12}}>📄</span>}</td>
               <td><ClampedText text={t.titre} maxWidth="100%"/></td>
               <td><PackOrigineBadge pack={t.pack}/></td>
               <td><Badge>{t.thematique}</Badge></td>

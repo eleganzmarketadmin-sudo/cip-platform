@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import List, Optional
 
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 
 
 class LoginRequest(BaseModel):
@@ -112,6 +112,20 @@ class RegulatoryTextOut(BaseModel):
     modifie_manuellement: bool = False
     created_at: datetime
     updated_at: Optional[datetime] = None
+    pdf_disponible: bool = Field(
+        default=False,
+        description="True si le PDF source original est joint (voir /regulatory-pack/{id}/attachment)",
+    )
+
+
+class RegulatoryTextAttachmentOut(BaseModel):
+    """Métadonnées du PDF source joint à un texte (jamais les octets eux-mêmes)."""
+
+    regulatory_text_id: int
+    nom_fichier: str
+    content_type: str
+    taille_octets: int
+    importe_le: datetime
 
 
 class RegulatoryTextDependencies(BaseModel):

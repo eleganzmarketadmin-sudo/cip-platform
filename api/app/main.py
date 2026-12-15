@@ -100,6 +100,21 @@ def on_startup():
 
         load_regulatory_reports()
 
+    if settings.run_bulk_import_pdf_attachments:
+        # Déclenché une fois par CIP_RUN_BULK_IMPORT_PDF_ATTACHMENTS=true :
+        # joint aux textes du pack BCC déjà cataloguées (voir
+        # bulk_import_bcc_loader.py) les PDF sources réels eux-mêmes, commités
+        # dans app/data/regulatory_pdf_attachments/ — demande explicite du
+        # 15/12/2026 : "charger ou joindre le fichier pdf correspondant à
+        # chaque texte [...] en accedant au même emplacement local sur la
+        # machine [...] l'idée étant d'éviter de le faire un à un". Idempotent
+        # (voir regulatory_pdf_attachment_loader.py : ignore un fichier déjà
+        # joint de même taille) : désactiver la variable une fois l'import
+        # confirmé pour ne pas relire ~300 Mo de PDF à chaque démarrage.
+        from .regulatory_pdf_attachment_loader import run as load_pdf_attachments
+
+        load_pdf_attachments()
+
 
 @app.get("/health", tags=["Santé"])
 def health():
