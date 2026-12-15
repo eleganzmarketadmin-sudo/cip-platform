@@ -127,7 +127,7 @@ input[type=text],input[type=search],input[type=number],input[type=date],select,t
 <body>
 <div id="root"></div>
 <script type="text/babel" data-presets="react">
-const {useState,useMemo,useEffect,useContext} = React;
+const {useState,useMemo,useEffect,useContext,useRef} = React;
 
 /* ============================= DONNÉES DE DÉMONSTRATION =============================
    Toutes les données ci-dessous sont FICTIVES, générées pour la démonstration du
@@ -431,6 +431,48 @@ function ThSort({label, col, sortKey, sortDir, onSort, style}) {
 
 function ColFilterInput({value,onChange,placeholder}){
   return <input type="text" value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder||"Filtrer…"} style={{width:"100%",fontSize:12,padding:"4px 6px"}}/>;
+}
+
+// ======================= Texte long dans un tableau =======================
+// Demande du 15/12/2026 : « fixer les lignes à maximum 10 cm [...] pour
+// harmoniser la présentation et renvoyer à la ligne les autres textes [plus
+// longs] avec lire plus ». Utilisé partout où une colonne peut contenir un
+// texte libre de longueur variable (intitulés, références, textes sources…) :
+// largeur plafonnée à 10 cm (≈378px à 96dpi), 2 lignes maximum, puis bascule
+// « Lire plus »/« Réduire » si le texte dépasse réellement cet espace
+// (mesuré en pixels, jamais un simple découpage par nombre de caractères).
+const CLAMPED_TEXT_MAX_WIDTH_10CM = 378;
+
+function ClampedText({text,maxWidth=CLAMPED_TEXT_MAX_WIDTH_10CM,lines=2,style}){
+  const ref = useRef(null);
+  const [expanded,setExpanded] = useState(false);
+  const [overflowing,setOverflowing] = useState(false);
+
+  useEffect(()=>{
+    const el = ref.current;
+    if(!el || expanded) return;
+    setOverflowing(el.scrollHeight > el.clientHeight + 1);
+  }, [text, maxWidth, lines, expanded]);
+
+  if(text==null || text==="") return <span style={{color:"var(--muted)"}}>—</span>;
+
+  return <div style={{maxWidth,...style}}>
+    <div
+      ref={ref}
+      className="wrap-cell"
+      style={expanded ? {} : {display:"-webkit-box",WebkitLineClamp:lines,WebkitBoxOrient:"vertical",overflow:"hidden"}}
+    >
+      {text}
+    </div>
+    {overflowing && <button
+      type="button"
+      onClick={e=>{e.stopPropagation(); setExpanded(x=>!x);}}
+      className="link-btn"
+      style={{fontSize:11.5,color:"var(--orange)",fontWeight:700,background:"none",border:"none",padding:0,cursor:"pointer",marginTop:2}}
+    >
+      {expanded ? "Réduire" : "Lire plus"}
+    </button>}
+  </div>;
 }
 
 function SearchBox({value,onChange,placeholder}){
@@ -1123,7 +1165,7 @@ function RegulatoryPackTab({openTextId,onOpenTextConsumed}){
           {sorted.map(t=>(
             <tr key={t.id} style={{cursor:"pointer"}} onClick={()=>setSel(t)}>
               <td className="wrap-cell" style={{fontWeight:700}}>{t.reference}</td>
-              <td className="wrap-cell">{t.titre}</td>
+              <td><ClampedText text={t.titre} maxWidth="100%"/></td>
               <td><PackOrigineBadge pack={t.pack}/></td>
               <td><Badge>{t.thematique}</Badge></td>
               <td>{t.nb_articles}</td>
@@ -1347,16 +1389,16 @@ function ObligationsRegistryTab({onViewSource}){
           {sorted.map(o=>(
             <tr key={o.id} style={{cursor:"pointer"}} onClick={()=>setEditing(o)}>
               <td style={{whiteSpace:"nowrap",fontWeight:700}}>{o.reference}</td>
-              <td style={{maxWidth:220}}>{o.texte}</td><td>{o.autorite}</td><td>{o.direction}</td>
+              <td><ClampedText text={o.texte} maxWidth={220}/></td><td>{o.autorite}</td><td>{o.direction}</td>
               <td>
                 {o.regulatory_text_id
-                  ? <button className="btn-outline" style={{fontSize:11,padding:"3px 8px"}} onClick={e=>{e.stopPropagation(); onViewSource(o.regulatory_text_id);}}>
+                  ? <button className="btn-outline" style={{fontSize:11,padding:"3px 8px",maxWidth:160,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}} onClick={e=>{e.stopPropagation(); onViewSource(o.regulatory_text_id);}}>
                       {o.articles.length>0 ? (o.articles[0].texte_reference+" — Art. "+o.articles.map(a=>a.numero).join(", ")) : "Voir le texte source"}
                     </button>
                   : <span style={{color:"var(--muted)",fontSize:12}}>—</span>}
               </td>
               <td>{o.responsable||"—"}</td><td>{o.echeance||"—"}</td><td><Badge>{o.criticite}</Badge></td><td><Badge>{o.statut}</Badge></td>
-              <td>{o.preuve ? <span style={{fontSize:12}}>{o.preuve}</span> : <span style={{color:"var(--muted)",fontSize:12}}>—</span>}</td>
+              <td><ClampedText text={o.preuve} maxWidth={160} style={{fontSize:12}}/></td>
             </tr>
           ))}
           {sorted.length===0 && <tr><td colSpan="10" className="empty">Aucune obligation ne correspond.</td></tr>}
@@ -1633,7 +1675,7 @@ function RegulatoryReportsTab({onViewSource}){
           {sorted.map(r=>(
             <tr key={r.id} style={{cursor:"pointer"}} onClick={()=>setSel(r)}>
               <td style={{whiteSpace:"nowrap",fontWeight:700}}>{r.code}</td>
-              <td style={{maxWidth:260}}>{r.nom_rapport}</td>
+              <td><ClampedText text={r.nom_rapport} maxWidth={260}/></td>
               <td>{r.organisme_regulateur}</td>
               <td>{r.departement}</td>
               <td>{r.frequence}</td>
@@ -1642,11 +1684,11 @@ function RegulatoryReportsTab({onViewSource}){
               <td>{r.responsable_nom || r.email_responsable || <span style={{color:"var(--muted)"}}>Non désigné</span>}</td>
               <td>
                 {r.regulatory_text_id
-                  ? <button className="btn-outline" style={{fontSize:11,padding:"3px 8px"}} onClick={e=>{e.stopPropagation(); onViewSource(r.regulatory_text_id);}}>
-                      {r.texte_reference ? r.texte_reference.slice(0,30) : "Voir le texte source"}
+                  ? <button className="btn-outline" style={{fontSize:11,padding:"3px 8px",maxWidth:160,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}} onClick={e=>{e.stopPropagation(); onViewSource(r.regulatory_text_id);}}>
+                      {r.texte_reference || "Voir le texte source"}
                     </button>
                   : (r.texte_reference
-                      ? <span className="wrap-cell" style={{maxWidth:160,fontSize:12,color:"var(--muted)"}}>{r.texte_reference}</span>
+                      ? <ClampedText text={r.texte_reference} maxWidth={160} style={{fontSize:12,color:"var(--muted)"}}/>
                       : <span style={{color:"var(--muted)",fontSize:12}}>—</span>)}
               </td>
             </tr>
@@ -1747,8 +1789,8 @@ function Reglementaire(){
               <tr key={i}>
                 <td style={{whiteSpace:"nowrap"}}>{r.date}</td>
                 <td><Badge>{r.source}</Badge></td>
-                <td>{r.titre}</td>
-                <td style={{color:"var(--muted)"}}>{r.impact}</td>
+                <td><ClampedText text={r.titre} maxWidth={320}/></td>
+                <td><ClampedText text={r.impact} maxWidth={260} style={{color:"var(--muted)"}}/></td>
                 <td>{r.verifie ? <span className="badge b-green">Oui</span> : <span className="badge b-amber">Non</span>}</td>
                 <td>{r.lien && <a href={r.lien} target="_blank" rel="noopener noreferrer" style={{fontSize:12,color:"var(--orange)",fontWeight:700}}>Source ↗</a>}</td>
               </tr>
@@ -2421,14 +2463,14 @@ function BibliothequeReglementaireTab(){
             {sorted.map(i=>(
               <tr key={i.id} style={{cursor:"pointer"}} onClick={()=>setSel(i)}>
                 <td style={{fontWeight:700,whiteSpace:"nowrap"}}>{i.code}</td>
-                <td className="wrap-cell" style={{maxWidth:320}}>
-                  {i.referentiel_document}
+                <td>
+                  <ClampedText text={i.referentiel_document} maxWidth={320}/>
                   {i.reference_identifiant && <div style={{fontSize:11.3,color:"var(--muted)"}}>{i.reference_identifiant}</div>}
                 </td>
                 <td><PorteeBadge portee={i.portee}/></td>
                 <td><PrioriteBadge priorite={i.priorite}/></td>
                 <td><StatutCollecteBadge statut={i.statut_collecte}/></td>
-                <td className="wrap-cell" style={{maxWidth:140}}>{i.responsable_designe||"—"}</td>
+                <td><ClampedText text={i.responsable_designe} maxWidth={140}/></td>
               </tr>
             ))}
             {sorted.length===0 && <tr><td colSpan="6" className="empty">Aucune entrée ne correspond aux filtres.</td></tr>}
