@@ -357,10 +357,17 @@ function useLocal(key, seed){
 
 function riskBadgeClass(r){
   if(r==="Élevé"||r==="Non conforme"||r==="En retard") return "b-red";
-  if(r==="Moyen"||r==="En revue"||r==="En investigation"||r==="En analyse"||r==="En cours") return "b-amber";
-  if(r==="Faible"||r==="Conforme"||r==="Clôturée"||r==="Clôturé"||r==="Approuvée") return "b-green";
+  if(r==="Moyen"||r==="En revue"||r==="En investigation"||r==="En analyse"||r==="En cours"||r==="À relancer") return "b-amber";
+  if(r==="Faible"||r==="Conforme"||r==="Clôturée"||r==="Clôturé"||r==="Approuvée"||r==="À venir") return "b-green";
   return "b-gray";
 }
+
+const REGULATORY_REPORT_STATUT_LABELS = {
+  "à_planifier": "À planifier",
+  "à_venir": "À venir",
+  "à_relancer": "À relancer",
+  "en_retard": "En retard",
+};
 
 function Badge({children}){ return <span className={"badge "+riskBadgeClass(children)}>{children}</span>; }
 
@@ -1201,6 +1208,8 @@ function ObligationsRegistryTab({onViewSource}){
       <SearchBox value={q} onChange={setQ} placeholder="Rechercher une obligation, un responsable…"/>
       <button className="btn" onClick={()=>setShowNew(true)}>+ Nouvelle obligation</button>
       <button className="btn-outline" onClick={load}>Rafraîchir</button>
+      <span style={{flex:1}}/>
+      <ExportButtons basePath="/obligations" baseFilename="registre-obligations"/>
     </Toolbar>
     {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>Connexion à l'API impossible : {err}</div>}
     <div className="card">
@@ -1240,6 +1249,257 @@ function ObligationsRegistryTab({onViewSource}){
 }
 
 /* ============================= PAGE : CONFORMITÉ RÉGLEMENTAIRE ============================= */
+
+function mailtoRelance(report){
+  if(!report.email_responsable) return null;
+  const subject = `Rappel — ${report.nom_rapport} (${report.code}) — échéance ${report.prochaine_echeance || "à préciser"}`;
+  const body =
+    `Bonjour ${report.responsable_nom || ""},\n\n` +
+    `Ceci est un rappel concernant le rapport réglementaire « ${report.nom_rapport} » (${report.code}) ` +
+    `à transmettre à ${report.organisme_regulateur}.\n\n` +
+    `Échéance : ${report.prochaine_echeance || "non définie"}\n` +
+    `Fréquence : ${report.frequence}\n` +
+    `Règle d'échéance : ${report.regle_echeance || "—"}\n` +
+    `Canal de transmission : ${report.canal || "—"}\n\n` +
+    `Merci de confirmer la soumission dès que celle-ci est faite.\n\nCordialement,`;
+  return "mailto:"+report.email_responsable+"?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(body);
+}
+
+function RegulatoryReportDetailModal({report,canEdit,onClose,onUpdated,onSubmitted}){
+  const [form,setForm] = useState({
+    email_responsable: report.email_responsable||"", responsable_nom: report.responsable_nom||"",
+    prochaine_echeance: report.prochaine_echeance||"", jours_relance: report.jours_relance||"7,1",
+    canal: report.canal||"",
+  });
+  const [busy,setBusy] = useState(false);
+  const [err,setErr] = useState(null);
+  const [showSubmit,setShowSubmit] = useState(false);
+  const [commentaire,setCommentaire] = useState("");
+  const [prochaineSuivante,setProchaineSuivante] = useState("");
+  const [history,setHistory] = useState([]);
+
+  useEffect(()=>{
+    apiFetch("/regulatory-reports/"+report.id+"/history").then(setHistory).catch(()=>{});
+  }, [report.id]);
+
+  async function save(){
+    setBusy(true); setErr(null);
+    try{
+      const updated = await apiFetch("/regulatory-reports/"+report.id, {method:"PATCH", body: JSON.stringify(form)});
+      onUpdated(updated);
+    }catch(e){ setErr(e.message); } finally{ setBusy(false); }
+  }
+
+  async function submit(){
+    setBusy(true); setErr(null);
+    try{
+      const payload = {commentaire: commentaire||null};
+      if(prochaineSuivante) payload.prochaine_echeance_suivante = prochaineSuivante;
+      const updated = await apiFetch("/regulatory-reports/"+report.id+"/submit", {method:"POST", body: JSON.stringify(payload)});
+      setShowSubmit(false); setCommentaire(""); setProchaineSuivante("");
+      onSubmitted(updated);
+      apiFetch("/regulatory-reports/"+report.id+"/history").then(setHistory).catch(()=>{});
+    }catch(e){ setErr(e.message); } finally{ setBusy(false); }
+  }
+
+  const mailLink = mailtoRelance(report);
+  const statutLabel = REGULATORY_REPORT_STATUT_LABELS[report.statut] || report.statut;
+
+  return <Modal title={report.nom_rapport} onClose={onClose}>
+    {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>{err}</div>}
+    <div style={{display:"flex",gap:8,marginBottom:10,flexWrap:"wrap"}}>
+      <Badge>{statutLabel}</Badge>
+      <span className="badge b-gray">{report.code}</span>
+    </div>
+    <div className="kv"><span className="k">Organisme régulateur</span><span>{report.organisme_regulateur}</span></div>
+    <div className="kv"><span className="k">Département</span><span>{report.departement}</span></div>
+    <div className="kv"><span className="k">Entité</span><span>{report.entite}</span></div>
+    <div className="kv"><span className="k">Fréquence</span><span>{report.frequence}</span></div>
+    <div className="kv"><span className="k">Règle d'échéance (source)</span><span className="wrap-cell" style={{maxWidth:260,textAlign:"right"}}>{report.regle_echeance||"—"}</span></div>
+    {report.texte_reference && <div className="kv"><span className="k">Texte de référence</span><span className="wrap-cell" style={{maxWidth:260,textAlign:"right"}}>{report.texte_reference}</span></div>}
+    {report.consequence_non_conformite && <div style={{background:"var(--amber-bg)",color:"#8A6400",fontSize:12.3,padding:"8px 10px",borderRadius:7,margin:"10px 0"}}>⚠ {report.consequence_non_conformite}</div>}
+
+    <div className="section-title" style={{marginTop:14}}>Suivi et relance</div>
+    {canEdit ? <div>
+      <div className="field"><label>Prochaine échéance</label><input type="date" value={form.prochaine_echeance} onChange={e=>setForm({...form,prochaine_echeance:e.target.value})}/></div>
+      <div className="field"><label>Jours de relance avant échéance (séparés par des virgules, ex. "7,1")</label>
+        <input type="text" value={form.jours_relance} onChange={e=>setForm({...form,jours_relance:e.target.value})}/>
+      </div>
+      <div className="field"><label>Responsable désigné</label><input type="text" value={form.responsable_nom} onChange={e=>setForm({...form,responsable_nom:e.target.value})}/></div>
+      <div className="field"><label>Email du responsable</label><input type="email" value={form.email_responsable} onChange={e=>setForm({...form,email_responsable:e.target.value})}/></div>
+      <div className="field"><label>Canal de transmission</label><input type="text" value={form.canal} onChange={e=>setForm({...form,canal:e.target.value})}/></div>
+      <button className="btn" onClick={save} disabled={busy}>{busy?"Enregistrement…":"Enregistrer"}</button>
+    </div> : <div>
+      <div className="kv"><span className="k">Prochaine échéance</span><span>{report.prochaine_echeance||"—"}</span></div>
+      <div className="kv"><span className="k">Responsable désigné</span><span>{report.responsable_nom||"—"}</span></div>
+      <div className="kv"><span className="k">Email du responsable</span><span>{report.email_responsable||"—"}</span></div>
+    </div>}
+
+    <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}>
+      {mailLink ? <a className="btn-outline" href={mailLink} style={{textDecoration:"none",textAlign:"center"}}>✉ Relancer par email</a>
+        : <span style={{fontSize:11.5,color:"var(--muted)"}}>Aucun email de responsable renseigné — impossible de préparer une relance.</span>}
+      {canEdit && !showSubmit && <button className="btn-outline" onClick={()=>setShowSubmit(true)}>✓ Marquer comme soumis</button>}
+      <button className="btn-outline" onClick={()=>downloadApiFile("/regulatory-reports/"+report.id+"/export.pdf", "rapport-"+report.code+".pdf").catch(e=>alert("Export impossible : "+e.message))}>⬇ Fiche PDF</button>
+    </div>
+
+    {showSubmit && <div className="card" style={{marginTop:10,background:"#F7F9FC"}}>
+      <div className="field"><label>Commentaire (optionnel)</label>
+        <textarea value={commentaire} onChange={e=>setCommentaire(e.target.value)} rows={2}/>
+      </div>
+      <div className="field"><label>Date de la prochaine échéance (laisser vide pour une proposition automatique selon la fréquence)</label>
+        <input type="date" value={prochaineSuivante} onChange={e=>setProchaineSuivante(e.target.value)}/>
+      </div>
+      <button className="btn" onClick={submit} disabled={busy}>{busy?"Enregistrement…":"Confirmer la soumission"}</button>
+      <button className="btn-outline" onClick={()=>setShowSubmit(false)} style={{marginLeft:8}}>Annuler</button>
+    </div>}
+
+    <div className="section-title" style={{marginTop:16}}>Historique des soumissions</div>
+    {history.length===0 && <div className="empty">Aucune soumission enregistrée pour l'instant.</div>}
+    {history.length>0 && <table>
+      <thead><tr><th>Échéance</th><th>Soumis le</th><th>Par</th><th>Commentaire</th></tr></thead>
+      <tbody>
+        {history.map(h=>(
+          <tr key={h.id}>
+            <td>{h.echeance||"—"}</td>
+            <td>{new Date(h.date_soumission).toLocaleString("fr-FR")}</td>
+            <td>{h.soumis_par||"—"}</td>
+            <td>{h.commentaire||"—"}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>}
+  </Modal>;
+}
+
+function RegulatoryReportsTab(){
+  const user = React.useContext(UserContext);
+  const canEdit = canEditDocReference(user); // mêmes rôles métier que la bibliothèque réglementaire
+  const [reports,setReports] = useState([]);
+  const [loading,setLoading] = useState(true);
+  const [err,setErr] = useState(null);
+  const [departements,setDepartements] = useState([]);
+  const [departement,setDepartement] = useState("");
+  const [statut,setStatut] = useState("");
+  const [q,setQ] = useState("");
+  const [sel,setSel] = useState(null);
+  const [showAdd,setShowAdd] = useState(false);
+
+  function load(){
+    setLoading(true); setErr(null);
+    apiFetch("/regulatory-reports").then(setReports).catch(e=>setErr(e.message)).finally(()=>setLoading(false));
+  }
+  useEffect(load, []);
+  useEffect(()=>{ apiFetch("/regulatory-reports/departements").then(setDepartements).catch(()=>{}); }, []);
+
+  const filtered = reports.filter(r=>{
+    if(departement && r.departement!==departement) return false;
+    if(statut && r.statut!==statut) return false;
+    if(q){
+      const needle = q.toLowerCase();
+      const hay = (r.nom_rapport+" "+r.organisme_regulateur+" "+(r.responsable_nom||"")+" "+(r.email_responsable||"")).toLowerCase();
+      if(!hay.includes(needle)) return false;
+    }
+    return true;
+  });
+
+  const aRelancer = reports.filter(r=>r.statut==="à_relancer").length;
+  const enRetard = reports.filter(r=>r.statut==="en_retard").length;
+  const aPlanifier = reports.filter(r=>r.statut==="à_planifier").length;
+
+  function handleUpdated(updated){ setReports(reports.map(r=>r.id===updated.id?updated:r)); setSel(updated); }
+  function handleSubmitted(updated){ setReports(reports.map(r=>r.id===updated.id?updated:r)); setSel(updated); }
+
+  return <div>
+    <StatusBanner level="dev"/>
+    <div style={{background:"#F7F9FC",border:"1px solid #E3E6ED",borderRadius:7,padding:"8px 10px",fontSize:11.8,color:"var(--muted)",marginBottom:14}}>
+      Relances : pas d'envoi automatique par serveur mail à ce jour — la plateforme calcule le statut de chaque
+      rapport et propose un lien de relance pré-rempli vers le responsable désigné (« ✉ Relancer par email » dans
+      la fiche détail), pour un envoi manuel en un clic depuis votre messagerie habituelle.
+    </div>
+    <div className="grid grid-4" style={{marginBottom:14}}>
+      <KPI label="Rapports suivis" value={reports.length}/>
+      <KPI label="À relancer" value={aRelancer} subClass={aRelancer>0?"bad":"good"} sub={aRelancer>0?"dans la fenêtre de relance":"aucun"}/>
+      <KPI label="En retard" value={enRetard} subClass={enRetard>0?"bad":"good"} sub={enRetard>0?"échéance dépassée":"aucun"}/>
+      <KPI label="Échéance à planifier" value={aPlanifier} sub="aucune date renseignée"/>
+    </div>
+    <Toolbar>
+      <SearchBox value={q} onChange={setQ} placeholder="Rechercher un rapport, un organisme, un responsable…"/>
+      <select value={departement} onChange={e=>setDepartement(e.target.value)}>
+        <option value="">Tous les départements</option>
+        {departements.map(d=> <option key={d} value={d}>{d}</option>)}
+      </select>
+      <select value={statut} onChange={e=>setStatut(e.target.value)}>
+        <option value="">Tous les statuts</option>
+        {Object.entries(REGULATORY_REPORT_STATUT_LABELS).map(([k,v])=> <option key={k} value={k}>{v}</option>)}
+      </select>
+      {canEdit && <button className="btn" onClick={()=>setShowAdd(true)}>+ Nouveau rapport</button>}
+      <button className="btn-outline" onClick={load}>Rafraîchir</button>
+      <span style={{flex:1}}/>
+      <ExportButtons basePath="/regulatory-reports" baseFilename="rapports-reglementaires" params={{departement, statut}}/>
+    </Toolbar>
+    {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>Connexion à l'API impossible : {err}</div>}
+    <div className="card">
+      {loading && <div className="empty">Chargement du calendrier des rapports…</div>}
+      {!loading && !err && <table>
+        <thead><tr><th>Code</th><th>Rapport</th><th>Organisme</th><th>Département</th><th>Fréquence</th><th>Prochaine échéance</th><th>Statut</th><th>Responsable</th></tr></thead>
+        <tbody>
+          {filtered.map(r=>(
+            <tr key={r.id} style={{cursor:"pointer"}} onClick={()=>setSel(r)}>
+              <td style={{whiteSpace:"nowrap",fontWeight:700}}>{r.code}</td>
+              <td style={{maxWidth:260}}>{r.nom_rapport}</td>
+              <td>{r.organisme_regulateur}</td>
+              <td>{r.departement}</td>
+              <td>{r.frequence}</td>
+              <td>{r.prochaine_echeance||"—"}</td>
+              <td><Badge>{REGULATORY_REPORT_STATUT_LABELS[r.statut]||r.statut}</Badge></td>
+              <td>{r.responsable_nom || r.email_responsable || <span style={{color:"var(--muted)"}}>Non désigné</span>}</td>
+            </tr>
+          ))}
+          {filtered.length===0 && <tr><td colSpan="8" className="empty">Aucun rapport ne correspond.</td></tr>}
+        </tbody>
+      </table>}
+    </div>
+    {sel && <RegulatoryReportDetailModal report={sel} canEdit={canEdit} onClose={()=>setSel(null)} onUpdated={handleUpdated} onSubmitted={handleSubmitted}/>}
+    {showAdd && <NewRegulatoryReportModal onClose={()=>setShowAdd(false)} onCreated={(c)=>{setReports([...reports,c]); setShowAdd(false);}}/>}
+  </div>;
+}
+
+function NewRegulatoryReportModal({onClose,onCreated}){
+  const [form,setForm] = useState({
+    nom_rapport:"", organisme_regulateur:"", texte_reference:"", consequence_non_conformite:"",
+    canal:"", departement:"", entite:"Head Office", frequence:"Mensuel", regle_echeance:"",
+    email_responsable:"", responsable_nom:"", prochaine_echeance:"", jours_relance:"7,1",
+  });
+  const [busy,setBusy] = useState(false);
+  const [err,setErr] = useState(null);
+
+  async function submit(){
+    setBusy(true); setErr(null);
+    try{
+      const created = await apiFetch("/regulatory-reports", {method:"POST", body: JSON.stringify(form)});
+      onCreated(created);
+    }catch(e){ setErr(e.message); } finally{ setBusy(false); }
+  }
+
+  return <Modal title="Nouveau rapport réglementaire" onClose={onClose}>
+    {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>{err}</div>}
+    <div className="field"><label>Intitulé du rapport</label><input type="text" value={form.nom_rapport} onChange={e=>setForm({...form,nom_rapport:e.target.value})}/></div>
+    <div className="field"><label>Organisme régulateur</label><input type="text" value={form.organisme_regulateur} onChange={e=>setForm({...form,organisme_regulateur:e.target.value})}/></div>
+    <div className="field"><label>Département</label><input type="text" value={form.departement} onChange={e=>setForm({...form,departement:e.target.value})}/></div>
+    <div className="field"><label>Fréquence</label>
+      <select value={form.frequence} onChange={e=>setForm({...form,frequence:e.target.value})}>
+        <option>Journalier</option><option>Hebdomadaire</option><option>Mensuel</option><option>Trimestriel</option><option>Semestriel</option><option>Annuel</option>
+      </select>
+    </div>
+    <div className="field"><label>Règle d'échéance (texte libre, ex. "10ème jour du mois")</label><input type="text" value={form.regle_echeance} onChange={e=>setForm({...form,regle_echeance:e.target.value})}/></div>
+    <div className="field"><label>Canal de transmission</label><input type="text" value={form.canal} onChange={e=>setForm({...form,canal:e.target.value})}/></div>
+    <div className="field"><label>Texte de référence</label><input type="text" value={form.texte_reference} onChange={e=>setForm({...form,texte_reference:e.target.value})}/></div>
+    <div className="field"><label>Prochaine échéance</label><input type="date" value={form.prochaine_echeance} onChange={e=>setForm({...form,prochaine_echeance:e.target.value})}/></div>
+    <div className="field"><label>Responsable désigné</label><input type="text" value={form.responsable_nom} onChange={e=>setForm({...form,responsable_nom:e.target.value})}/></div>
+    <div className="field"><label>Email du responsable</label><input type="email" value={form.email_responsable} onChange={e=>setForm({...form,email_responsable:e.target.value})}/></div>
+    <button className="btn" onClick={submit} disabled={busy||!form.nom_rapport||!form.organisme_regulateur||!form.departement}>{busy?"Enregistrement…":"Créer le rapport"}</button>
+  </Modal>;
+}
 
 function Reglementaire(){
   const [tab,setTab] = useState("registre");
@@ -1293,19 +1553,7 @@ function Reglementaire(){
 
     {tab==="registre" && <ObligationsRegistryTab onViewSource={viewSource}/>}
 
-    {tab==="reporting" && <div>
-      <StatusBanner level="partial"/>
-      <div className="card">
-        <table>
-          <thead><tr><th>Rapport</th><th>Destinataire</th><th>Fréquence</th><th>Échéance</th><th>Statut</th></tr></thead>
-          <tbody>
-            <tr><td>Reporting opérations de change</td><td>BCC</td><td>Mensuelle</td><td>2026-01-05</td><td><Badge>En retard</Badge></td></tr>
-            <tr><td>Statistiques LBC/FTP</td><td>CENAREF</td><td>Trimestrielle</td><td>2027-01-15</td><td><Badge>Conforme</Badge></td></tr>
-            <tr><td>Reporting prudentiel consolidé</td><td>BCC</td><td>Mensuelle</td><td>2026-01-10</td><td><Badge>Conforme</Badge></td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>}
+    {tab==="reporting" && <RegulatoryReportsTab/>}
 
     {tab==="bcc" && <div>
       <StatusBanner level="planned"/>
@@ -1541,6 +1789,42 @@ async function downloadAttachment(att){
   a.href = url; a.download = att.nom_fichier || "document";
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>window.URL.revokeObjectURL(url), 2000);
+}
+
+// Téléchargement générique d'un export (Excel/PDF) servi par l'API, qui exige
+// l'en-tête Authorization — un simple <a href> ne suffit pas (demande du
+// 15/12/2026 : « rajouter une option de téléchargement de différents rapport
+// en formats excel, pdf etc. »).
+async function downloadApiFile(path, filename){
+  const token = getToken();
+  const headers = token ? {Authorization:"Bearer "+token} : {};
+  const res = await fetch(API_BASE+path, {headers});
+  if(!res.ok){
+    let detail = res.statusText;
+    try{ const j = await res.json(); detail = j.detail || detail; }catch(e){}
+    throw new Error(detail);
+  }
+  const blob = await res.blob();
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>window.URL.revokeObjectURL(url), 2000);
+}
+
+function ExportButtons({basePath, baseFilename, params}){
+  const [busy,setBusy] = useState(null);
+  const qs = params ? ("?"+new URLSearchParams(Object.entries(params).filter(([,v])=>v)).toString()) : "";
+  async function go(ext, mime){
+    setBusy(ext);
+    try{ await downloadApiFile(basePath+"/export."+ext+qs, baseFilename+"."+ext); }
+    catch(e){ alert("Export impossible : "+e.message); }
+    finally{ setBusy(null); }
+  }
+  return <>
+    <button className="btn-outline" onClick={()=>go("xlsx")} disabled={busy==="xlsx"}>{busy==="xlsx"?"Export…":"⬇ Excel"}</button>
+    <button className="btn-outline" onClick={()=>go("pdf")} disabled={busy==="pdf"}>{busy==="pdf"?"Export…":"⬇ PDF"}</button>
+  </>;
 }
 
 function AttachmentsSection({itemId,canEdit}){
@@ -1870,6 +2154,8 @@ function BibliothequeReglementaireTab(){
         {canEdit && <button className="btn" onClick={()=>setShowAdd(true)}>+ Ajouter un document</button>}
         <button className="btn-outline" onClick={load}>Rafraîchir</button>
         {anyColFilter && <button className="btn-outline" onClick={()=>setColFilters({code:"",document:"",portee:"",priorite:"",statut:"",responsable:""})}>Effacer les filtres</button>}
+        <span style={{flex:1}}/>
+        <ExportButtons basePath="/doc-reference" baseFilename={"bibliotheque-reglementaire-"+selectedPays} params={{pays:selectedPays, perimetre}}/>
       </Toolbar>
 
       <div className="card">

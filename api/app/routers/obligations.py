@@ -9,10 +9,12 @@ from datetime import datetime
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import Response
 from sqlmodel import Session, select
 
 from ..database import get_session
 from ..deps import get_current_user
+from ..export_utils import build_pdf_table, build_xlsx_table
 from ..models import AuditLog, Obligation, ObligationArticleLink, RegulatoryArticle, RegulatoryText, User
 from ..schemas import (
     ObligationCreate,
@@ -71,6 +73,57 @@ def list_obligations(
         query = query.where(Obligation.direction == direction)
     rows = session.exec(query.order_by(Obligation.echeance)).all()
     return [_out(session, o) for o in rows]
+
+
+_OBLIG_EXPORT_HEADERS = ["Réf.", "Obligation", "Autorité", "Direction", "Responsable", "Échéance", "Criticité", "Statut", "Source (texte/articles)"]
+
+
+def _obligation_export_row(o: ObligationOut) -> list:
+    source = "—"
+    if o.articles:
+        source = o.articles[0].texte_reference + " — Art. " + ", ".join(a.numero for a in o.articles)
+    return [o.reference, o.texte, o.autorite, o.direction, o.responsable or "—", o.echeance or "—", o.criticite, o.statut, source]
+
+
+@router.get("/export.xlsx")
+def export_obligations_xlsx(
+    statut: Optional[str] = None,
+    direction: Optional[str] = None,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    """Demande du 15/12/2026 : « rajouter une option de téléchargement [...]
+    étaler aux besoins de notre plateforme » — export du registre des
+    obligations, au même format que celui des rapports réglementaires."""
+    obligations = list_obligations(statut=statut, direction=direction, session=session, current_user=current_user)
+    rows = [_obligation_export_row(o) for o in obligations]
+    content = build_xlsx_table("Registre des obligations", _OBLIG_EXPORT_HEADERS, rows)
+    return Response(
+        content=content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="registre-obligations.xlsx"'},
+    )
+
+
+@router.get("/export.pdf")
+def export_obligations_pdf(
+    statut: Optional[str] = None,
+    direction: Optional[str] = None,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    obligations = list_obligations(statut=statut, direction=direction, session=session, current_user=current_user)
+    rows = [_obligation_export_row(o) for o in obligations]
+    content = build_pdf_table(
+        "Registre des obligations réglementaires",
+        f"{len(rows)} obligation(s)",
+        _OBLIG_EXPORT_HEADERS, rows,
+        generated_note=f"Généré le {datetime.utcnow().strftime('%d/%m/%Y %H:%M')} UTC",
+    )
+    return Response(
+        content=content, media_type="application/pdf",
+        headers={"Content-Disposition": 'attachment; filename="registre-obligations.pdf"'},
+    )
 
 
 @router.post("", response_model=ObligationOut, status_code=201)

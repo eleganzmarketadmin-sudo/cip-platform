@@ -314,3 +314,82 @@ class DocReferenceSynthese(BaseModel):
     pays: str
     lignes: List[DocReferenceSyntheseLigne]
     total: DocReferenceSyntheseLigne
+
+
+# ---------------------------------------------------------------------------
+# Rapports réglementaires (demande du 15/12/2026 — calendrier de soumission +
+# relances automatiques)
+# ---------------------------------------------------------------------------
+
+class RegulatoryReportOut(BaseModel):
+    id: int
+    code: str
+    nom_rapport: str
+    organisme_regulateur: str
+    texte_reference: Optional[str]
+    consequence_non_conformite: Optional[str]
+    canal: Optional[str]
+    departement: str
+    entite: str
+    frequence: str
+    regle_echeance: Optional[str]
+    email_responsable: Optional[str]
+    responsable_nom: Optional[str]
+    prochaine_echeance: Optional[str]
+    jours_relance: str
+    date_derniere_soumission: Optional[datetime]
+    statut: str  # calculé : à_planifier | à_venir | à_relancer | en_retard
+    modifie_manuellement: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class RegulatoryReportUpdate(BaseModel):
+    """Édition du suivi d'exploitation — les champs d'origine du fichier
+    source (organisme, texte, canal...) restent modifiables ici aussi, au cas
+    où une correction serait nécessaire, mais ne sont normalement pas
+    retouchés en usage courant."""
+
+    nom_rapport: Optional[str] = None
+    organisme_regulateur: Optional[str] = None
+    texte_reference: Optional[str] = None
+    consequence_non_conformite: Optional[str] = None
+    canal: Optional[str] = None
+    departement: Optional[str] = None
+    entite: Optional[str] = None
+    frequence: Optional[str] = None
+    regle_echeance: Optional[str] = None
+    email_responsable: Optional[str] = None
+    responsable_nom: Optional[str] = None
+    prochaine_echeance: Optional[str] = None
+    jours_relance: Optional[str] = None
+
+
+class RegulatoryReportCreate(BaseModel):
+    nom_rapport: str
+    organisme_regulateur: str
+    texte_reference: Optional[str] = None
+    consequence_non_conformite: Optional[str] = None
+    canal: Optional[str] = None
+    departement: str
+    entite: str = "Head Office"
+    frequence: str
+    regle_echeance: Optional[str] = None
+    email_responsable: Optional[str] = None
+    responsable_nom: Optional[str] = None
+    prochaine_echeance: Optional[str] = None
+    jours_relance: str = "7,1"
+
+
+class RegulatoryReportSubmitRequest(BaseModel):
+    commentaire: Optional[str] = None
+    prochaine_echeance_suivante: Optional[str] = None  # si fourni, remplace la date proposée automatiquement
+
+
+class RegulatoryReportHistoryOut(BaseModel):
+    id: int
+    regulatory_report_id: int
+    echeance: Optional[str]
+    date_soumission: datetime
+    commentaire: Optional[str]
+    soumis_par: Optional[str]

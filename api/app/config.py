@@ -52,6 +52,9 @@ class Settings:
     run_bulk_import_doc_reference: bool = (
         os.getenv("CIP_RUN_BULK_IMPORT_DOCREF", "false").lower() == "true"
     )
+    run_bulk_import_regulatory_reports: bool = (
+        os.getenv("CIP_RUN_BULK_IMPORT_RAPPORTS", "false").lower() == "true"
+    )
 
 
 settings = Settings()

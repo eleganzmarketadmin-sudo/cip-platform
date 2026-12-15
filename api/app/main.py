@@ -14,6 +14,7 @@ from .routers import (
     bulk_import,
     users,
     doc_reference,
+    regulatory_reports,
 )
 
 app = FastAPI(
@@ -46,6 +47,7 @@ app.include_router(articles.router)
 app.include_router(bulk_import.router)
 app.include_router(users.router)
 app.include_router(doc_reference.router)
+app.include_router(regulatory_reports.router)
 
 
 @app.on_event("startup")
@@ -86,6 +88,17 @@ def on_startup():
         from .doc_reference_loader import run as load_doc_reference
 
         load_doc_reference()
+
+    if settings.run_bulk_import_regulatory_reports:
+        # Déclenché une fois par CIP_RUN_BULK_IMPORT_RAPPORTS=true : charge le
+        # calendrier des rapports réglementaires RDC (90 lignes) fourni par
+        # l'institution le 15/12/2026 — demande explicite : "considérer le
+        # tableau en attache pour les rapports réglementaires [...]". Idempotent
+        # (upsert par code, voir regulatory_report_loader.py) : désactiver la
+        # variable une fois l'import confirmé.
+        from .regulatory_report_loader import run as load_regulatory_reports
+
+        load_regulatory_reports()
 
 
 @app.get("/health", tags=["Santé"])

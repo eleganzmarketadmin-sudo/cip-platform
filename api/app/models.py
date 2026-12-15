@@ -334,3 +334,74 @@ class DocReferenceAttachment(SQLModel, table=True):
     libelle: Optional[str] = Field(default=None, description="Note facultative — ex. 'copie reçue de la BCC le 10/12'")
     ajoute_par: Optional[str] = Field(default=None, description="Nom de l'utilisateur ayant ajouté la pièce jointe")
     created_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class RegulatoryReport(SQLModel, table=True):
+    """Calendrier des rapports/déclarations réglementaires périodiques (rubrique
+    65 — demande du 15/12/2026 : « considérer le tableau en attache pour les
+    rapports réglementaires et afin de permettre les relances automatiques à
+    la date souhaitée il y a une colonne sur les emails des personnes
+    désignées responsables de ce travail »), chargé depuis
+    ListeRapportsReglementaires.xlsx (90 lignes, feuille "Feuil1") fourni par
+    l'institution.
+
+    À ne pas confondre avec Obligation (texte de loi à respecter en continu) :
+    ici, c'est un ENGAGEMENT DE SOUMISSION PÉRIODIQUE (un retour/état/
+    déclaration à envoyer à un organisme à une fréquence et une règle de date
+    donnée). Données de référence GLOBALES (pas de institution_id), comme
+    DocReferenceItem/RegulatoryText : partagées par toutes les institutions
+    d'un même pays — seuls le responsable désigné, l'échéance réelle et le
+    suivi de soumission sont propres à l'exploitation de chaque institution,
+    et restent modifiables via le suivi de collecte ci-dessous.
+
+    Honnêteté réglementaire (rubrique 53) : `regle_echeance` est la règle
+    textuelle d'origine (ex. "10eme jour à dater de la fin du trimestre"),
+    jamais réinterprétée automatiquement avec certitude. `prochaine_echeance`
+    est une DATE CONCRÈTE que l'institution doit renseigner/ajuster
+    elle-même ; à la soumission, la plateforme ne fait que PROPOSER une date
+    suivante par un calcul standard à partir de `frequence` (mensuel → +1
+    mois, trimestriel → +3 mois, etc.) — proposition à vérifier, jamais
+    appliquée aveuglément pour les règles de date complexes.
+    """
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    code: str = Field(index=True, description="Identifiant de la ligne dans le fichier source (ex. RR-001)")
+    nom_rapport: str = Field(description="Intitulé du rapport/retour (RETURN NAME)")
+    organisme_regulateur: str = Field(description="Organisme destinataire — BCC, DGI, CENAREF, DGRK...")
+    texte_reference: Optional[str] = Field(default=None, description="Texte réglementaire imposant ce rapport")
+    consequence_non_conformite: Optional[str] = Field(default=None, description="Sanction/risque en cas de non-conformité")
+    canal: Optional[str] = Field(default=None, description="Canal de transmission — PHYSIQUE, BSA, COURIEL, ISYS-DDR...")
+    departement: str = Field(index=True, description="Direction/département porteur du rapport")
+    entite: str = Field(default="Head Office", description="Entité/agence concernée")
+    frequence: str = Field(description="Journalier | Hebdomadaire | Mensuel | Trimestriel | Semestrielle | Annuel...")
+    regle_echeance: Optional[str] = Field(default=None, description="Règle de date d'origine (texte libre, ex. DUE DATE)")
+
+    # --- Suivi d'exploitation, propre à l'institution ---
+    email_responsable: Optional[str] = Field(default=None, description="Email de la personne désignée responsable")
+    responsable_nom: Optional[str] = Field(default=None)
+    prochaine_echeance: Optional[str] = Field(default=None, description="Date ISO (AAAA-MM-JJ) de la prochaine échéance réelle")
+    jours_relance: str = Field(
+        default="7,1",
+        description="Liste de décalages (en jours avant l'échéance) déclenchant une relance, séparés par des virgules. "
+        "Ex. '7,1' = une relance à J-7 et une à J-1.",
+    )
+    date_derniere_soumission: Optional[datetime] = Field(default=None)
+
+    modifie_manuellement: bool = Field(
+        default=False,
+        description="Passe à True dès qu'un utilisateur corrige le suivi — protège ces saisies humaines d'un ré-import",
+    )
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class RegulatoryReportHistory(SQLModel, table=True):
+    """Historique des soumissions d'un rapport réglementaire (une ligne par
+    cycle marqué « soumis »)."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    regulatory_report_id: int = Field(foreign_key="regulatoryreport.id", index=True)
+    echeance: Optional[str] = Field(default=None, description="Échéance (date ISO) pour laquelle ce cycle était dû")
+    date_soumission: datetime = Field(default_factory=datetime.utcnow)
+    commentaire: Optional[str] = Field(default=None)
+    soumis_par: Optional[str] = Field(default=None)

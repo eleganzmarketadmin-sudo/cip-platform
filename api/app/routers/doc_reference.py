@@ -19,6 +19,7 @@ from sqlmodel import Session, select
 
 from ..database import get_session
 from ..deps import get_current_user, require_role
+from ..export_utils import build_pdf_table, build_xlsx_table
 from ..models import DocReferenceAttachment, DocReferenceItem, User
 from ..schemas import (
     DocReferenceAttachmentOut,
@@ -162,6 +163,63 @@ def synthese(
     lignes = [ligne_pour(p, [i for i in items if i.perimetre == p]) for p in perimetres]
     total = ligne_pour(None, items)
     return DocReferenceSynthese(pays=pays, lignes=lignes, total=total)
+
+
+_DOCREF_EXPORT_HEADERS = [
+    "Code", "Périmètre", "Domaine/cellule", "Nature", "Portée", "Référence/identifiant",
+    "Référentiel/document", "Autorité/propriétaire", "Priorité", "Statut de collecte", "Responsable désigné",
+]
+
+
+def _docref_export_row(i: DocReferenceItem) -> list:
+    return [
+        i.code, i.perimetre, i.domaine_cellule, i.nature, i.portee, i.reference_identifiant or "—",
+        i.referentiel_document, i.autorite_proprietaire or "—", i.priorite, i.statut_collecte,
+        i.responsable_designe or "—",
+    ]
+
+
+@router.get("/export.xlsx")
+def export_docref_xlsx(
+    pays: str = "RDC",
+    perimetre: Optional[str] = None,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    """Demande du 15/12/2026 : « rajouter une option de téléchargement [...]
+    étaler aux besoins de notre plateforme » — export de la bibliothèque
+    réglementaire (référentiel documentaire par pays)."""
+    items = list_items(pays=pays, perimetre=perimetre, session=session, current_user=current_user)
+    rows = [_docref_export_row(i) for i in items]
+    content = build_xlsx_table(f"Bibliothèque réglementaire — {pays}", _DOCREF_EXPORT_HEADERS, rows)
+    return Response(
+        content=content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="bibliotheque-reglementaire-{pays}.xlsx"'},
+    )
+
+
+@router.get("/export.pdf")
+def export_docref_pdf(
+    pays: str = "RDC",
+    perimetre: Optional[str] = None,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    from datetime import datetime as _dt
+
+    items = list_items(pays=pays, perimetre=perimetre, session=session, current_user=current_user)
+    rows = [_docref_export_row(i) for i in items]
+    content = build_pdf_table(
+        f"Bibliothèque réglementaire — {pays}",
+        f"{len(rows)} entrée(s)" + (f" — périmètre : {perimetre}" if perimetre else ""),
+        _DOCREF_EXPORT_HEADERS, rows,
+        generated_note=f"Généré le {_dt.utcnow().strftime('%d/%m/%Y %H:%M')} UTC",
+    )
+    return Response(
+        content=content, media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="bibliotheque-reglementaire-{pays}.pdf"'},
+    )
 
 
 @router.patch("/{item_id}", response_model=DocReferenceItemOut)
