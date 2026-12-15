@@ -388,6 +388,51 @@ function StatusBanner({level}){
 
 function Toolbar({children}){ return <div className="toolbar">{children}</div>; }
 
+// ======================= Tri sur les en-têtes de tableau =======================
+// Demande du 15/12/2026 : « rajouter les champs de recherche sur chaque
+// tableau [...] et rajouter les tris sur les entêtes ». Utilitaires partagés
+// par tous les tableaux de données réelles de la plateforme (bibliothèque
+// réglementaire, registre des obligations, calendrier des rapports
+// réglementaires, pack réglementaire).
+
+function useSort(initialKey = null, initialDir = "asc") {
+  const [sortKey, setSortKey] = useState(initialKey);
+  const [sortDir, setSortDir] = useState(initialDir);
+  function toggleSort(key) {
+    if (sortKey === key) { setSortDir(d => d === "asc" ? "desc" : "asc"); }
+    else { setSortKey(key); setSortDir("asc"); }
+  }
+  return { sortKey, sortDir, toggleSort };
+}
+
+function sortRows(rows, sortKey, sortDir, accessor) {
+  if (!sortKey) return rows;
+  const withIndex = rows.map((r, i) => [r, i]);
+  withIndex.sort((a, b) => {
+    let av = accessor(a[0], sortKey), bv = accessor(b[0], sortKey);
+    if (av == null) av = "";
+    if (bv == null) bv = "";
+    if (typeof av === "string") av = av.toLowerCase();
+    if (typeof bv === "string") bv = bv.toLowerCase();
+    if (av < bv) return -1;
+    if (av > bv) return 1;
+    return a[1] - b[1]; // tri stable
+  });
+  const sorted = withIndex.map(([r]) => r);
+  return sortDir === "desc" ? sorted.reverse() : sorted;
+}
+
+function ThSort({label, col, sortKey, sortDir, onSort, style}) {
+  const active = sortKey === col;
+  return <th style={{cursor:"pointer",userSelect:"none",whiteSpace:"nowrap",...style}} onClick={()=>onSort(col)} title="Trier">
+    {label}<span style={{marginLeft:4,fontSize:10,opacity:active?1:.3}}>{active ? (sortDir==="asc"?"▲":"▼") : "⇅"}</span>
+  </th>;
+}
+
+function ColFilterInput({value,onChange,placeholder}){
+  return <input type="text" value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder||"Filtrer…"} style={{width:"100%",fontSize:12,padding:"4px 6px"}}/>;
+}
+
 function SearchBox({value,onChange,placeholder}){
   return <input type="search" placeholder={placeholder||"Rechercher…"} value={value} onChange={e=>onChange(e.target.value)} style={{minWidth:220}}/>;
 }
@@ -984,6 +1029,11 @@ function RegulatoryPackTab({openTextId,onOpenTextConsumed}){
   const [packFilter,setPackFilter] = useState("bcc");
   const [sel,setSel] = useState(null);
   const [showUpload,setShowUpload] = useState(false);
+  const {sortKey,sortDir,toggleSort} = useSort();
+  const PACK_ACCESSORS = {
+    reference:t=>t.reference, titre:t=>t.titre, pack:t=>t.pack, thematique:t=>t.thematique,
+    nb_articles:t=>t.nb_articles, niveau_confiance:t=>t.niveau_confiance,
+  };
 
   function load(){
     setLoading(true); setErr(null);
@@ -1010,6 +1060,7 @@ function RegulatoryPackTab({openTextId,onOpenTextConsumed}){
     if(q && !((t.reference||"")+(t.titre||"")).toLowerCase().includes(q.toLowerCase())) return false;
     return true;
   });
+  const sorted = sortRows(filtered, sortKey, sortDir, (row,key)=>PACK_ACCESSORS[key](row));
 
   function handleTextUpdated(updated){
     setTextes(textes.map(t=>t.id===updated.id?updated:t));
@@ -1059,9 +1110,17 @@ function RegulatoryPackTab({openTextId,onOpenTextConsumed}){
           <col style={{width:"10%"}}/>
           <col style={{width:"3%"}}/>
         </colgroup>
-        <thead><tr><th>Référence</th><th>Objet</th><th>Origine</th><th>Thématique</th><th>Articles</th><th>Confiance</th><th></th></tr></thead>
+        <thead><tr>
+          <ThSort label="Référence" col="reference" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+          <ThSort label="Objet" col="titre" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+          <ThSort label="Origine" col="pack" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+          <ThSort label="Thématique" col="thematique" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+          <ThSort label="Articles" col="nb_articles" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+          <ThSort label="Confiance" col="niveau_confiance" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+          <th></th>
+        </tr></thead>
         <tbody>
-          {filtered.map(t=>(
+          {sorted.map(t=>(
             <tr key={t.id} style={{cursor:"pointer"}} onClick={()=>setSel(t)}>
               <td className="wrap-cell" style={{fontWeight:700}}>{t.reference}</td>
               <td className="wrap-cell">{t.titre}</td>
@@ -1072,7 +1131,7 @@ function RegulatoryPackTab({openTextId,onOpenTextConsumed}){
               <td>{t.lien_source && <a href={t.lien_source} target="_blank" rel="noopener noreferrer" onClick={e=>e.stopPropagation()} style={{fontSize:12,color:"var(--orange)",fontWeight:700}}>Source ↗</a>}</td>
             </tr>
           ))}
-          {filtered.length===0 && <tr><td colSpan="7" className="empty">Aucun texte ne correspond aux filtres.</td></tr>}
+          {sorted.length===0 && <tr><td colSpan="7" className="empty">Aucun texte ne correspond aux filtres.</td></tr>}
         </tbody>
       </table>}
     </div>
@@ -1181,6 +1240,12 @@ function NewObligationModal({onClose,onCreated,initial}){
   </Modal>;
 }
 
+const OBLIGATIONS_COL_FILTERS_VIDES = {reference:"",texte:"",autorite:"",direction:"",responsable:"",echeance:"",criticite:"",statut:""};
+const OBLIGATIONS_ACCESSORS = {
+  reference:o=>o.reference, texte:o=>o.texte, autorite:o=>o.autorite, direction:o=>o.direction,
+  responsable:o=>o.responsable, echeance:o=>o.echeance, criticite:o=>o.criticite, statut:o=>o.statut, preuve:o=>o.preuve,
+};
+
 function ObligationsRegistryTab({onViewSource}){
   const [obligations,setObligations] = useState([]);
   const [loading,setLoading] = useState(true);
@@ -1188,6 +1253,9 @@ function ObligationsRegistryTab({onViewSource}){
   const [q,setQ] = useState("");
   const [showNew,setShowNew] = useState(false);
   const [editing,setEditing] = useState(null);
+  const [colFilters,setColFilters] = useState(OBLIGATIONS_COL_FILTERS_VIDES);
+  function setColFilter(key,value){ setColFilters(f=>({...f,[key]:value})); }
+  const {sortKey,sortDir,toggleSort} = useSort();
 
   function load(){
     setLoading(true); setErr(null);
@@ -1195,7 +1263,21 @@ function ObligationsRegistryTab({onViewSource}){
   }
   useEffect(load, []);
 
-  const filtered = obligations.filter(o=> ((o.texte||"")+(o.direction||"")+(o.responsable||"")).toLowerCase().includes(q.toLowerCase()));
+  const filtered = obligations.filter(o=>{
+    if(q && !((o.texte||"")+(o.direction||"")+(o.responsable||"")).toLowerCase().includes(q.toLowerCase())) return false;
+    const f = colFilters;
+    if(f.reference && !(o.reference||"").toLowerCase().includes(f.reference.toLowerCase())) return false;
+    if(f.texte && !(o.texte||"").toLowerCase().includes(f.texte.toLowerCase())) return false;
+    if(f.autorite && !(o.autorite||"").toLowerCase().includes(f.autorite.toLowerCase())) return false;
+    if(f.direction && !(o.direction||"").toLowerCase().includes(f.direction.toLowerCase())) return false;
+    if(f.responsable && !(o.responsable||"").toLowerCase().includes(f.responsable.toLowerCase())) return false;
+    if(f.echeance && !(o.echeance||"").toLowerCase().includes(f.echeance.toLowerCase())) return false;
+    if(f.criticite && o.criticite!==f.criticite) return false;
+    if(f.statut && o.statut!==f.statut) return false;
+    return true;
+  });
+  const anyColFilter = Object.values(colFilters).some(Boolean);
+  const sorted = sortRows(filtered, sortKey, sortDir, (row,key)=>OBLIGATIONS_ACCESSORS[key](row));
   const nonConf = obligations.filter(o=>o.statut!=="Conforme").length;
   const tauxConf = obligations.length ? Math.round((obligations.filter(o=>o.statut==="Conforme").length/obligations.length)*100) : 0;
 
@@ -1213,15 +1295,56 @@ function ObligationsRegistryTab({onViewSource}){
       <SearchBox value={q} onChange={setQ} placeholder="Rechercher une obligation, un responsable…"/>
       <button className="btn" onClick={()=>setShowNew(true)}>+ Nouvelle obligation</button>
       <button className="btn-outline" onClick={load}>Rafraîchir</button>
+      {anyColFilter && <button className="btn-outline" onClick={()=>setColFilters(OBLIGATIONS_COL_FILTERS_VIDES)}>Effacer les filtres</button>}
     </Toolbar>
     <div style={{fontSize:11.5,color:"var(--muted)",marginBottom:10}}>Les exports Excel/PDF de ce tableau sont regroupés dans <b>09 — Rapports &amp; statistiques → Centre d'export</b>.</div>
     {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>Connexion à l'API impossible : {err}</div>}
     <div className="card">
       {loading && <div className="empty">Chargement du registre…</div>}
       {!loading && !err && <table>
-        <thead><tr><th>Réf.</th><th>Obligation</th><th>Autorité</th><th>Direction</th><th>Source</th><th>Responsable</th><th>Échéance</th><th>Criticité</th><th>Statut</th><th>Preuve</th></tr></thead>
+        <thead>
+          <tr>
+            <ThSort label="Réf." col="reference" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+            <ThSort label="Obligation" col="texte" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+            <ThSort label="Autorité" col="autorite" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+            <ThSort label="Direction" col="direction" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+            <th>Source</th>
+            <ThSort label="Responsable" col="responsable" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+            <ThSort label="Échéance" col="echeance" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+            <ThSort label="Criticité" col="criticite" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+            <ThSort label="Statut" col="statut" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+            <ThSort label="Preuve" col="preuve" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+          </tr>
+          <tr>
+            <th><ColFilterInput value={colFilters.reference} onChange={v=>setColFilter("reference",v)}/></th>
+            <th><ColFilterInput value={colFilters.texte} onChange={v=>setColFilter("texte",v)}/></th>
+            <th><ColFilterInput value={colFilters.autorite} onChange={v=>setColFilter("autorite",v)}/></th>
+            <th><ColFilterInput value={colFilters.direction} onChange={v=>setColFilter("direction",v)}/></th>
+            <th></th>
+            <th><ColFilterInput value={colFilters.responsable} onChange={v=>setColFilter("responsable",v)}/></th>
+            <th><ColFilterInput value={colFilters.echeance} onChange={v=>setColFilter("echeance",v)} placeholder="AAAA-MM-JJ…"/></th>
+            <th>
+              <select value={colFilters.criticite} onChange={e=>setColFilter("criticite",e.target.value)} style={{width:"100%",fontSize:12,padding:"4px 6px"}}>
+                <option value="">Toutes</option>
+                <option value="Élevée">Élevée</option>
+                <option value="Moyenne">Moyenne</option>
+                <option value="Faible">Faible</option>
+              </select>
+            </th>
+            <th>
+              <select value={colFilters.statut} onChange={e=>setColFilter("statut",e.target.value)} style={{width:"100%",fontSize:12,padding:"4px 6px"}}>
+                <option value="">Tous</option>
+                <option value="En analyse">En analyse</option>
+                <option value="Conforme">Conforme</option>
+                <option value="Non conforme">Non conforme</option>
+                <option value="En retard">En retard</option>
+              </select>
+            </th>
+            <th></th>
+          </tr>
+        </thead>
         <tbody>
-          {filtered.map(o=>(
+          {sorted.map(o=>(
             <tr key={o.id} style={{cursor:"pointer"}} onClick={()=>setEditing(o)}>
               <td style={{whiteSpace:"nowrap",fontWeight:700}}>{o.reference}</td>
               <td style={{maxWidth:220}}>{o.texte}</td><td>{o.autorite}</td><td>{o.direction}</td>
@@ -1236,7 +1359,7 @@ function ObligationsRegistryTab({onViewSource}){
               <td>{o.preuve ? <span style={{fontSize:12}}>{o.preuve}</span> : <span style={{color:"var(--muted)",fontSize:12}}>—</span>}</td>
             </tr>
           ))}
-          {filtered.length===0 && <tr><td colSpan="10" className="empty">Aucune obligation ne correspond.</td></tr>}
+          {sorted.length===0 && <tr><td colSpan="10" className="empty">Aucune obligation ne correspond.</td></tr>}
         </tbody>
       </table>}
     </div>
@@ -1377,6 +1500,13 @@ function RegulatoryReportDetailModal({report,canEdit,onClose,onUpdated,onSubmitt
   </Modal>;
 }
 
+const REGULATORY_REPORTS_COL_FILTERS_VIDES = {code:"",nom_rapport:"",organisme_regulateur:"",frequence:"",prochaine_echeance:"",responsable:""};
+const REGULATORY_REPORTS_ACCESSORS = {
+  code:r=>r.code, nom_rapport:r=>r.nom_rapport, organisme_regulateur:r=>r.organisme_regulateur,
+  departement:r=>r.departement, frequence:r=>r.frequence, prochaine_echeance:r=>r.prochaine_echeance,
+  statut:r=>r.statut, responsable:r=>r.responsable_nom||r.email_responsable,
+};
+
 function RegulatoryReportsTab(){
   const user = React.useContext(UserContext);
   const canEdit = canEditDocReference(user); // mêmes rôles métier que la bibliothèque réglementaire
@@ -1389,6 +1519,9 @@ function RegulatoryReportsTab(){
   const [q,setQ] = useState("");
   const [sel,setSel] = useState(null);
   const [showAdd,setShowAdd] = useState(false);
+  const [colFilters,setColFilters] = useState(REGULATORY_REPORTS_COL_FILTERS_VIDES);
+  function setColFilter(key,value){ setColFilters(f=>({...f,[key]:value})); }
+  const {sortKey,sortDir,toggleSort} = useSort();
 
   function load(){
     setLoading(true); setErr(null);
@@ -1405,8 +1538,17 @@ function RegulatoryReportsTab(){
       const hay = (r.nom_rapport+" "+r.organisme_regulateur+" "+(r.responsable_nom||"")+" "+(r.email_responsable||"")).toLowerCase();
       if(!hay.includes(needle)) return false;
     }
+    const f = colFilters;
+    if(f.code && !(r.code||"").toLowerCase().includes(f.code.toLowerCase())) return false;
+    if(f.nom_rapport && !(r.nom_rapport||"").toLowerCase().includes(f.nom_rapport.toLowerCase())) return false;
+    if(f.organisme_regulateur && !(r.organisme_regulateur||"").toLowerCase().includes(f.organisme_regulateur.toLowerCase())) return false;
+    if(f.frequence && !(r.frequence||"").toLowerCase().includes(f.frequence.toLowerCase())) return false;
+    if(f.prochaine_echeance && !(r.prochaine_echeance||"").toLowerCase().includes(f.prochaine_echeance.toLowerCase())) return false;
+    if(f.responsable && !((r.responsable_nom||"")+" "+(r.email_responsable||"")).toLowerCase().includes(f.responsable.toLowerCase())) return false;
     return true;
   });
+  const anyColFilter = Object.values(colFilters).some(Boolean);
+  const sorted = sortRows(filtered, sortKey, sortDir, (row,key)=>REGULATORY_REPORTS_ACCESSORS[key](row));
 
   const aRelancer = reports.filter(r=>r.statut==="à_relancer").length;
   const enRetard = reports.filter(r=>r.statut==="en_retard").length;
@@ -1440,15 +1582,37 @@ function RegulatoryReportsTab(){
       </select>
       {canEdit && <button className="btn" onClick={()=>setShowAdd(true)}>+ Nouveau rapport</button>}
       <button className="btn-outline" onClick={load}>Rafraîchir</button>
+      {anyColFilter && <button className="btn-outline" onClick={()=>setColFilters(REGULATORY_REPORTS_COL_FILTERS_VIDES)}>Effacer les filtres de colonne</button>}
     </Toolbar>
     <div style={{fontSize:11.5,color:"var(--muted)",marginBottom:10}}>Les exports Excel/PDF de ce tableau sont regroupés dans <b>09 — Rapports &amp; statistiques → Centre d'export</b>.</div>
     {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>Connexion à l'API impossible : {err}</div>}
     <div className="card">
       {loading && <div className="empty">Chargement du calendrier des rapports…</div>}
       {!loading && !err && <table>
-        <thead><tr><th>Code</th><th>Rapport</th><th>Organisme</th><th>Département</th><th>Fréquence</th><th>Prochaine échéance</th><th>Statut</th><th>Responsable</th></tr></thead>
+        <thead>
+          <tr>
+            <ThSort label="Code" col="code" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+            <ThSort label="Rapport" col="nom_rapport" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+            <ThSort label="Organisme" col="organisme_regulateur" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+            <ThSort label="Département" col="departement" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+            <ThSort label="Fréquence" col="frequence" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+            <ThSort label="Prochaine échéance" col="prochaine_echeance" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+            <ThSort label="Statut" col="statut" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+            <ThSort label="Responsable" col="responsable" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+          </tr>
+          <tr>
+            <th><ColFilterInput value={colFilters.code} onChange={v=>setColFilter("code",v)}/></th>
+            <th><ColFilterInput value={colFilters.nom_rapport} onChange={v=>setColFilter("nom_rapport",v)}/></th>
+            <th><ColFilterInput value={colFilters.organisme_regulateur} onChange={v=>setColFilter("organisme_regulateur",v)}/></th>
+            <th></th>
+            <th><ColFilterInput value={colFilters.frequence} onChange={v=>setColFilter("frequence",v)}/></th>
+            <th><ColFilterInput value={colFilters.prochaine_echeance} onChange={v=>setColFilter("prochaine_echeance",v)} placeholder="AAAA-MM-JJ…"/></th>
+            <th></th>
+            <th><ColFilterInput value={colFilters.responsable} onChange={v=>setColFilter("responsable",v)}/></th>
+          </tr>
+        </thead>
         <tbody>
-          {filtered.map(r=>(
+          {sorted.map(r=>(
             <tr key={r.id} style={{cursor:"pointer"}} onClick={()=>setSel(r)}>
               <td style={{whiteSpace:"nowrap",fontWeight:700}}>{r.code}</td>
               <td style={{maxWidth:260}}>{r.nom_rapport}</td>
@@ -1460,7 +1624,7 @@ function RegulatoryReportsTab(){
               <td>{r.responsable_nom || r.email_responsable || <span style={{color:"var(--muted)"}}>Non désigné</span>}</td>
             </tr>
           ))}
-          {filtered.length===0 && <tr><td colSpan="8" className="empty">Aucun rapport ne correspond.</td></tr>}
+          {sorted.length===0 && <tr><td colSpan="8" className="empty">Aucun rapport ne correspond.</td></tr>}
         </tbody>
       </table>}
     </div>
@@ -2075,6 +2239,11 @@ function BibliothequeReglementaireTab(){
   const [showAdd,setShowAdd] = useState(false);
   const [colFilters,setColFilters] = useState({code:"",document:"",portee:"",priorite:"",statut:"",responsable:""});
   function setColFilter(key,value){ setColFilters(f=>({...f,[key]:value})); }
+  const {sortKey,sortDir,toggleSort} = useSort();
+  const DOCREF_ACCESSORS = {
+    code: i=>i.code, document: i=>i.referentiel_document, portee: i=>i.portee,
+    priorite: i=>i.priorite, statut: i=>i.statut_collecte, responsable: i=>i.responsable_designe,
+  };
 
   function loadPays(){
     apiFetch("/doc-reference/pays").then(setPays).catch(()=>{});
@@ -2120,6 +2289,7 @@ function BibliothequeReglementaireTab(){
     return true;
   });
   const anyColFilter = Object.values(colFilters).some(Boolean);
+  const sorted = sortRows(filtered, sortKey, sortDir, (row,key)=>DOCREF_ACCESSORS[key](row));
 
   const PAYS_LABELS = {RDC:"République démocratique du Congo (RDC)"};
 
@@ -2173,7 +2343,14 @@ function BibliothequeReglementaireTab(){
             <col style={{width:"10%"}}/>
           </colgroup>
           <thead>
-            <tr><th>Code</th><th>Référentiel / document</th><th>Portée</th><th>Priorité</th><th>Statut de collecte</th><th>Responsable</th></tr>
+            <tr>
+              <ThSort label="Code" col="code" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+              <ThSort label="Référentiel / document" col="document" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+              <ThSort label="Portée" col="portee" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+              <ThSort label="Priorité" col="priorite" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+              <ThSort label="Statut de collecte" col="statut" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+              <ThSort label="Responsable" col="responsable" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+            </tr>
             <tr>
               <th><input type="text" value={colFilters.code} onChange={e=>setColFilter("code",e.target.value)} placeholder="Filtrer…" style={{width:"100%",fontSize:12,padding:"4px 6px"}}/></th>
               <th><input type="text" value={colFilters.document} onChange={e=>setColFilter("document",e.target.value)} placeholder="Document, référence, autorité…" style={{width:"100%",fontSize:12,padding:"4px 6px"}}/></th>
@@ -2203,7 +2380,7 @@ function BibliothequeReglementaireTab(){
             </tr>
           </thead>
           <tbody>
-            {filtered.map(i=>(
+            {sorted.map(i=>(
               <tr key={i.id} style={{cursor:"pointer"}} onClick={()=>setSel(i)}>
                 <td style={{fontWeight:700,whiteSpace:"nowrap"}}>{i.code}</td>
                 <td className="wrap-cell" style={{maxWidth:320}}>
@@ -2216,7 +2393,7 @@ function BibliothequeReglementaireTab(){
                 <td className="wrap-cell" style={{maxWidth:140}}>{i.responsable_designe||"—"}</td>
               </tr>
             ))}
-            {filtered.length===0 && <tr><td colSpan="6" className="empty">Aucune entrée ne correspond aux filtres.</td></tr>}
+            {sorted.length===0 && <tr><td colSpan="6" className="empty">Aucune entrée ne correspond aux filtres.</td></tr>}
           </tbody>
         </table>
       </div>
