@@ -1392,13 +1392,13 @@ function mailtoRelance(report){
   return "mailto:"+report.email_responsable+"?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(body);
 }
 
-function RegulatoryReportDetailModal({report,canEdit,onClose,onUpdated,onSubmitted}){
+function RegulatoryReportDetailModal({report,canEdit,onClose,onUpdated,onSubmitted,onViewSource}){
   const user = React.useContext(UserContext);
   const canExport = canExportReports(user);
   const [form,setForm] = useState({
     email_responsable: report.email_responsable||"", responsable_nom: report.responsable_nom||"",
     prochaine_echeance: report.prochaine_echeance||"", jours_relance: report.jours_relance||"7,1",
-    canal: report.canal||"",
+    canal: report.canal||"", regulatory_text_id: report.regulatory_text_id||"",
   });
   const [busy,setBusy] = useState(false);
   const [err,setErr] = useState(null);
@@ -1406,15 +1406,18 @@ function RegulatoryReportDetailModal({report,canEdit,onClose,onUpdated,onSubmitt
   const [commentaire,setCommentaire] = useState("");
   const [prochaineSuivante,setProchaineSuivante] = useState("");
   const [history,setHistory] = useState([]);
+  const [textes,setTextes] = useState([]);
 
   useEffect(()=>{
     apiFetch("/regulatory-reports/"+report.id+"/history").then(setHistory).catch(()=>{});
   }, [report.id]);
+  useEffect(()=>{ if(canEdit) apiFetch("/regulatory-pack").then(setTextes).catch(()=>{}); }, [canEdit]);
 
   async function save(){
     setBusy(true); setErr(null);
     try{
-      const updated = await apiFetch("/regulatory-reports/"+report.id, {method:"PATCH", body: JSON.stringify(form)});
+      const payload = {...form, regulatory_text_id: form.regulatory_text_id? Number(form.regulatory_text_id): null};
+      const updated = await apiFetch("/regulatory-reports/"+report.id, {method:"PATCH", body: JSON.stringify(payload)});
       onUpdated(updated);
     }catch(e){ setErr(e.message); } finally{ setBusy(false); }
   }
@@ -1445,7 +1448,14 @@ function RegulatoryReportDetailModal({report,canEdit,onClose,onUpdated,onSubmitt
     <div className="kv"><span className="k">Entité</span><span>{report.entite}</span></div>
     <div className="kv"><span className="k">Fréquence</span><span>{report.frequence}</span></div>
     <div className="kv"><span className="k">Règle d'échéance (source)</span><span className="wrap-cell" style={{maxWidth:260,textAlign:"right"}}>{report.regle_echeance||"—"}</span></div>
-    {report.texte_reference && <div className="kv"><span className="k">Texte de référence</span><span className="wrap-cell" style={{maxWidth:260,textAlign:"right"}}>{report.texte_reference}</span></div>}
+    {(report.texte_reference || report.regulatory_text_id) && <div className="kv">
+      <span className="k">Texte de référence</span>
+      {report.regulatory_text_id
+        ? <button className="btn-outline" style={{fontSize:11,padding:"3px 8px",maxWidth:260,textAlign:"right"}} onClick={()=>onViewSource(report.regulatory_text_id)}>
+            {report.texte_reference || "Voir le texte source"} ↗
+          </button>
+        : <span className="wrap-cell" style={{maxWidth:260,textAlign:"right"}}>{report.texte_reference}</span>}
+    </div>}
     {report.consequence_non_conformite && <div style={{background:"var(--amber-bg)",color:"#8A6400",fontSize:12.3,padding:"8px 10px",borderRadius:7,margin:"10px 0"}}>⚠ {report.consequence_non_conformite}</div>}
 
     <div className="section-title" style={{marginTop:14}}>Suivi et relance</div>
@@ -1457,6 +1467,12 @@ function RegulatoryReportDetailModal({report,canEdit,onClose,onUpdated,onSubmitt
       <div className="field"><label>Responsable désigné</label><input type="text" value={form.responsable_nom} onChange={e=>setForm({...form,responsable_nom:e.target.value})}/></div>
       <div className="field"><label>Email du responsable</label><input type="email" value={form.email_responsable} onChange={e=>setForm({...form,email_responsable:e.target.value})}/></div>
       <div className="field"><label>Canal de transmission</label><input type="text" value={form.canal} onChange={e=>setForm({...form,canal:e.target.value})}/></div>
+      <div className="field"><label>Texte réglementaire lié dans le pack (optionnel — pour pouvoir l'explorer depuis cette fiche)</label>
+        <select value={form.regulatory_text_id} onChange={e=>setForm({...form,regulatory_text_id:e.target.value})}>
+          <option value="">— Aucun —</option>
+          {textes.map(t=> <option key={t.id} value={t.id}>{t.reference} — {t.titre.slice(0,60)}</option>)}
+        </select>
+      </div>
       <button className="btn" onClick={save} disabled={busy}>{busy?"Enregistrement…":"Enregistrer"}</button>
     </div> : <div>
       <div className="kv"><span className="k">Prochaine échéance</span><span>{report.prochaine_echeance||"—"}</span></div>
@@ -1507,7 +1523,7 @@ const REGULATORY_REPORTS_ACCESSORS = {
   statut:r=>r.statut, responsable:r=>r.responsable_nom||r.email_responsable,
 };
 
-function RegulatoryReportsTab(){
+function RegulatoryReportsTab({onViewSource}){
   const user = React.useContext(UserContext);
   const canEdit = canEditDocReference(user); // mêmes rôles métier que la bibliothèque réglementaire
   const [reports,setReports] = useState([]);
@@ -1599,6 +1615,7 @@ function RegulatoryReportsTab(){
             <ThSort label="Prochaine échéance" col="prochaine_echeance" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
             <ThSort label="Statut" col="statut" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
             <ThSort label="Responsable" col="responsable" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+            <th>Source</th>
           </tr>
           <tr>
             <th><ColFilterInput value={colFilters.code} onChange={v=>setColFilter("code",v)}/></th>
@@ -1609,6 +1626,7 @@ function RegulatoryReportsTab(){
             <th><ColFilterInput value={colFilters.prochaine_echeance} onChange={v=>setColFilter("prochaine_echeance",v)} placeholder="AAAA-MM-JJ…"/></th>
             <th></th>
             <th><ColFilterInput value={colFilters.responsable} onChange={v=>setColFilter("responsable",v)}/></th>
+            <th></th>
           </tr>
         </thead>
         <tbody>
@@ -1622,13 +1640,22 @@ function RegulatoryReportsTab(){
               <td>{r.prochaine_echeance||"—"}</td>
               <td><Badge>{REGULATORY_REPORT_STATUT_LABELS[r.statut]||r.statut}</Badge></td>
               <td>{r.responsable_nom || r.email_responsable || <span style={{color:"var(--muted)"}}>Non désigné</span>}</td>
+              <td>
+                {r.regulatory_text_id
+                  ? <button className="btn-outline" style={{fontSize:11,padding:"3px 8px"}} onClick={e=>{e.stopPropagation(); onViewSource(r.regulatory_text_id);}}>
+                      {r.texte_reference ? r.texte_reference.slice(0,30) : "Voir le texte source"}
+                    </button>
+                  : (r.texte_reference
+                      ? <span className="wrap-cell" style={{maxWidth:160,fontSize:12,color:"var(--muted)"}}>{r.texte_reference}</span>
+                      : <span style={{color:"var(--muted)",fontSize:12}}>—</span>)}
+              </td>
             </tr>
           ))}
-          {sorted.length===0 && <tr><td colSpan="8" className="empty">Aucun rapport ne correspond.</td></tr>}
+          {sorted.length===0 && <tr><td colSpan="9" className="empty">Aucun rapport ne correspond.</td></tr>}
         </tbody>
       </table>}
     </div>
-    {sel && <RegulatoryReportDetailModal report={sel} canEdit={canEdit} onClose={()=>setSel(null)} onUpdated={handleUpdated} onSubmitted={handleSubmitted}/>}
+    {sel && <RegulatoryReportDetailModal report={sel} canEdit={canEdit} onClose={()=>setSel(null)} onUpdated={handleUpdated} onSubmitted={handleSubmitted} onViewSource={onViewSource}/>}
     {showAdd && <NewRegulatoryReportModal onClose={()=>setShowAdd(false)} onCreated={(c)=>{setReports([...reports,c]); setShowAdd(false);}}/>}
   </div>;
 }
@@ -1638,14 +1665,19 @@ function NewRegulatoryReportModal({onClose,onCreated}){
     nom_rapport:"", organisme_regulateur:"", texte_reference:"", consequence_non_conformite:"",
     canal:"", departement:"", entite:"Head Office", frequence:"Mensuel", regle_echeance:"",
     email_responsable:"", responsable_nom:"", prochaine_echeance:"", jours_relance:"7,1",
+    regulatory_text_id:"",
   });
   const [busy,setBusy] = useState(false);
   const [err,setErr] = useState(null);
+  const [textes,setTextes] = useState([]);
+
+  useEffect(()=>{ apiFetch("/regulatory-pack").then(setTextes).catch(()=>{}); }, []);
 
   async function submit(){
     setBusy(true); setErr(null);
     try{
-      const created = await apiFetch("/regulatory-reports", {method:"POST", body: JSON.stringify(form)});
+      const payload = {...form, regulatory_text_id: form.regulatory_text_id? Number(form.regulatory_text_id): null};
+      const created = await apiFetch("/regulatory-reports", {method:"POST", body: JSON.stringify(payload)});
       onCreated(created);
     }catch(e){ setErr(e.message); } finally{ setBusy(false); }
   }
@@ -1662,7 +1694,13 @@ function NewRegulatoryReportModal({onClose,onCreated}){
     </div>
     <div className="field"><label>Règle d'échéance (texte libre, ex. "10ème jour du mois")</label><input type="text" value={form.regle_echeance} onChange={e=>setForm({...form,regle_echeance:e.target.value})}/></div>
     <div className="field"><label>Canal de transmission</label><input type="text" value={form.canal} onChange={e=>setForm({...form,canal:e.target.value})}/></div>
-    <div className="field"><label>Texte de référence</label><input type="text" value={form.texte_reference} onChange={e=>setForm({...form,texte_reference:e.target.value})}/></div>
+    <div className="field"><label>Texte de référence (libre)</label><input type="text" value={form.texte_reference} onChange={e=>setForm({...form,texte_reference:e.target.value})}/></div>
+    <div className="field"><label>Texte réglementaire lié dans le pack (optionnel — pour pouvoir l'explorer depuis ce rapport)</label>
+      <select value={form.regulatory_text_id} onChange={e=>setForm({...form,regulatory_text_id:e.target.value})}>
+        <option value="">— Aucun —</option>
+        {textes.map(t=> <option key={t.id} value={t.id}>{t.reference} — {t.titre.slice(0,60)}</option>)}
+      </select>
+    </div>
     <div className="field"><label>Prochaine échéance</label><input type="date" value={form.prochaine_echeance} onChange={e=>setForm({...form,prochaine_echeance:e.target.value})}/></div>
     <div className="field"><label>Responsable désigné</label><input type="text" value={form.responsable_nom} onChange={e=>setForm({...form,responsable_nom:e.target.value})}/></div>
     <div className="field"><label>Email du responsable</label><input type="email" value={form.email_responsable} onChange={e=>setForm({...form,email_responsable:e.target.value})}/></div>
@@ -1722,7 +1760,7 @@ function Reglementaire(){
 
     {tab==="registre" && <ObligationsRegistryTab onViewSource={viewSource}/>}
 
-    {tab==="reporting" && <RegulatoryReportsTab/>}
+    {tab==="reporting" && <RegulatoryReportsTab onViewSource={viewSource}/>}
 
     {tab==="bcc" && <div>
       <StatusBanner level="planned"/>

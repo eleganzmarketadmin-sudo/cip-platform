@@ -327,6 +327,7 @@ class RegulatoryReportOut(BaseModel):
     nom_rapport: str
     organisme_regulateur: str
     texte_reference: Optional[str]
+    regulatory_text_id: Optional[int]
     consequence_non_conformite: Optional[str]
     canal: Optional[str]
     departement: str
@@ -353,6 +354,7 @@ class RegulatoryReportUpdate(BaseModel):
     nom_rapport: Optional[str] = None
     organisme_regulateur: Optional[str] = None
     texte_reference: Optional[str] = None
+    regulatory_text_id: Optional[int] = None
     consequence_non_conformite: Optional[str] = None
     canal: Optional[str] = None
     departement: Optional[str] = None
@@ -369,6 +371,7 @@ class RegulatoryReportCreate(BaseModel):
     nom_rapport: str
     organisme_regulateur: str
     texte_reference: Optional[str] = None
+    regulatory_text_id: Optional[int] = None
     consequence_non_conformite: Optional[str] = None
     canal: Optional[str] = None
     departement: str

@@ -25,7 +25,7 @@ from sqlmodel import Session, select
 from ..database import get_session
 from ..deps import EXPORT_ROLES, get_current_user, require_role
 from ..export_utils import build_pdf_fiche, build_pdf_table, build_xlsx_table
-from ..models import RegulatoryReport, RegulatoryReportHistory, User
+from ..models import RegulatoryReport, RegulatoryReportHistory, RegulatoryText, User
 from ..schemas import (
     RegulatoryReportCreate,
     RegulatoryReportHistoryOut,
@@ -186,6 +186,8 @@ def create_report(
 ):
     if not _is_valid_jours_relance(payload.jours_relance):
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="jours_relance doit être une liste d'entiers séparés par des virgules, ex. '7,1'")
+    if payload.regulatory_text_id is not None and not session.get(RegulatoryText, payload.regulatory_text_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Texte réglementaire #{payload.regulatory_text_id} introuvable")
     existing_codes = set(session.exec(select(RegulatoryReport.code)).all())
     next_n = len(existing_codes) + 1
     code = f"RR-{next_n:03d}"
@@ -218,6 +220,9 @@ def update_report(
     if "jours_relance" in data and data["jours_relance"] is not None:
         if not _is_valid_jours_relance(data["jours_relance"]):
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="jours_relance doit être une liste d'entiers séparés par des virgules, ex. '7,1'")
+    if "regulatory_text_id" in data and data["regulatory_text_id"] is not None:
+        if not session.get(RegulatoryText, data["regulatory_text_id"]):
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Texte réglementaire #{data['regulatory_text_id']} introuvable")
     for field, value in data.items():
         setattr(report, field, value)
     report.modifie_manuellement = True
@@ -356,6 +361,10 @@ def export_fiche_pdf(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Rapport réglementaire introuvable")
     out = _out(report)
     libelle_statut = {"à_planifier": "À planifier", "à_venir": "À venir", "à_relancer": "À relancer", "en_retard": "En retard"}[out.statut]
+    texte_lie = session.get(RegulatoryText, report.regulatory_text_id) if report.regulatory_text_id else None
+    texte_reference_affichee = report.texte_reference
+    if texte_lie:
+        texte_reference_affichee = f"{texte_lie.reference} — {texte_lie.titre}" + (f" ({report.texte_reference})" if report.texte_reference and report.texte_reference != texte_lie.reference else "")
     history = session.exec(
         select(RegulatoryReportHistory)
         .where(RegulatoryReportHistory.regulatory_report_id == report_id)
@@ -365,7 +374,7 @@ def export_fiche_pdf(
         {"fields": [
             ("Code", report.code),
             ("Organisme régulateur", report.organisme_regulateur),
-            ("Texte de référence", report.texte_reference),
+            ("Texte de référence", texte_reference_affichee),
             ("Conséquence en cas de non-conformité", report.consequence_non_conformite),
             ("Canal de transmission", report.canal),
             ("Département", report.departement),

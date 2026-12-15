@@ -375,6 +375,21 @@ class RegulatoryReport(SQLModel, table=True):
     entite: str = Field(default="Head Office", description="Entité/agence concernée")
     frequence: str = Field(description="Journalier | Hebdomadaire | Mensuel | Trimestriel | Semestrielle | Annuel...")
     regle_echeance: Optional[str] = Field(default=None, description="Règle de date d'origine (texte libre, ex. DUE DATE)")
+    regulatory_text_id: Optional[int] = Field(
+        default=None,
+        foreign_key="regulatorytext.id",
+        description=(
+            "Texte du pack réglementaire RDC correspondant à `texte_reference` "
+            "(traçabilité texte source → rapport réglementaire, demande du "
+            "15/12/2026 : « le texte de référence doit apparaître sur le "
+            "rapport réglementaire avec la possibilité de l'explorer à partir "
+            "de cette page »). Lien EXPLICITE uniquement, jamais déduit "
+            "automatiquement du texte libre `texte_reference` — les 90 lignes "
+            "importées depuis ListeRapportsReglementaires.xlsx n'ont donc "
+            "aucun lien tant qu'une personne ne l'a pas renseigné elle-même "
+            "(honnêteté réglementaire, rubrique 53)."
+        ),
+    )
 
     # --- Suivi d'exploitation, propre à l'institution ---
     email_responsable: Optional[str] = Field(default=None, description="Email de la personne désignée responsable")
