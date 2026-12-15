@@ -1405,6 +1405,115 @@ function DocReferenceEditForm({item,onSave,onCancel}){
   </div>;
 }
 
+function formatTaille(octets){
+  if(octets==null) return "";
+  if(octets<1024) return octets+" o";
+  if(octets<1024*1024) return Math.round(octets/1024)+" Ko";
+  return (octets/(1024*1024)).toFixed(1)+" Mo";
+}
+
+async function downloadAttachment(att){
+  const token = getToken();
+  const headers = token ? {Authorization:"Bearer "+token} : {};
+  const res = await fetch(API_BASE+"/doc-reference/attachments/"+att.id+"/download", {headers});
+  if(!res.ok) throw new Error("Téléchargement impossible");
+  const blob = await res.blob();
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = att.nom_fichier || "document";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>window.URL.revokeObjectURL(url), 2000);
+}
+
+function AttachmentsSection({itemId,canEdit}){
+  const [attachments,setAttachments] = useState([]);
+  const [loading,setLoading] = useState(true);
+  const [err,setErr] = useState(null);
+  const [adding,setAdding] = useState(false);
+  const [mode,setMode] = useState("fichier"); // "fichier" | "lien"
+  const [libelle,setLibelle] = useState("");
+  const [url,setUrl] = useState("");
+  const [file,setFile] = useState(null);
+  const [busy,setBusy] = useState(false);
+
+  function load(){
+    setLoading(true); setErr(null);
+    apiFetch("/doc-reference/"+itemId+"/attachments").then(setAttachments).catch(e=>setErr(e.message)).finally(()=>setLoading(false));
+  }
+  useEffect(load, [itemId]);
+
+  async function submit(){
+    setBusy(true); setErr(null);
+    try{
+      const fd = new FormData();
+      if(libelle.trim()) fd.append("libelle", libelle.trim());
+      if(mode==="lien"){ fd.append("url", url.trim()); }
+      else { if(file) fd.append("fichier", file); }
+      await apiFetch("/doc-reference/"+itemId+"/attachments", {method:"POST", body: fd});
+      setAdding(false); setLibelle(""); setUrl(""); setFile(null); setMode("fichier");
+      load();
+    }catch(e){ setErr(e.message); } finally{ setBusy(false); }
+  }
+
+  async function remove(att){
+    if(!window.confirm("Supprimer cette pièce jointe ?")) return;
+    try{
+      await apiFetch("/doc-reference/attachments/"+att.id, {method:"DELETE"});
+      load();
+    }catch(e){ setErr(e.message); }
+  }
+
+  const canSubmit = mode==="lien" ? url.trim().length>0 : !!file;
+
+  return <div style={{marginTop:14,borderTop:"1px solid var(--border)",paddingTop:12}}>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
+      <div style={{fontSize:12.5,fontWeight:700,color:"var(--navy)"}}>Pièces jointes</div>
+      {canEdit && !adding && <button className="btn-outline" style={{fontSize:12,padding:"4px 10px"}} onClick={()=>setAdding(true)}>+ Joindre un fichier ou un lien</button>}
+    </div>
+
+    {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.3,padding:"7px 9px",borderRadius:7,marginBottom:8}}>{err}</div>}
+    {loading && <div style={{fontSize:12.3,color:"var(--muted)"}}>Chargement…</div>}
+
+    {!loading && attachments.length===0 && !adding && <div style={{fontSize:12.3,color:"var(--muted)"}}>Aucune pièce jointe pour le moment.</div>}
+
+    {!loading && attachments.length>0 && <div style={{display:"flex",flexDirection:"column",gap:6,marginBottom:adding?10:0}}>
+      {attachments.map(a=>(
+        <div key={a.id} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,background:"#F7F9FC",borderRadius:7,padding:"7px 10px"}}>
+          <div style={{minWidth:0}}>
+            {a.kind==="lien"
+              ? <a href={a.url} target="_blank" rel="noopener noreferrer" style={{fontSize:12.3,fontWeight:600,color:"var(--orange)"}}>🔗 {a.libelle||a.url}</a>
+              : <span style={{fontSize:12.3,fontWeight:600,color:"var(--navy)"}}>📄 {a.nom_fichier}</span>}
+            <div style={{fontSize:11,color:"var(--muted)"}}>
+              {a.libelle && a.kind==="fichier" && <span>{a.libelle} — </span>}
+              {a.kind==="fichier" && formatTaille(a.taille_octets)+" — "}
+              {a.ajoute_par||"—"}, {new Date(a.created_at).toLocaleDateString("fr-FR")}
+            </div>
+          </div>
+          <div style={{display:"flex",gap:6,flexShrink:0}}>
+            {a.kind==="fichier" && <button className="btn-outline" style={{fontSize:11,padding:"3px 8px"}} onClick={()=>downloadAttachment(a).catch(e=>setErr(e.message))}>Télécharger</button>}
+            {canEdit && <button className="btn-outline" style={{fontSize:11,padding:"3px 8px",color:"var(--red)"}} onClick={()=>remove(a)}>Supprimer</button>}
+          </div>
+        </div>
+      ))}
+    </div>}
+
+    {adding && <div style={{background:"#F7F9FC",borderRadius:7,padding:10}}>
+      <div style={{display:"flex",gap:8,marginBottom:8}}>
+        <label style={{fontSize:12,display:"flex",alignItems:"center",gap:4}}><input type="radio" checked={mode==="fichier"} onChange={()=>setMode("fichier")}/> Fichier (PDF, Word, image)</label>
+        <label style={{fontSize:12,display:"flex",alignItems:"center",gap:4}}><input type="radio" checked={mode==="lien"} onChange={()=>setMode("lien")}/> Lien / URL</label>
+      </div>
+      {mode==="fichier"
+        ? <div className="field"><label>Fichier</label><input key="file-input" type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" onChange={e=>setFile(e.target.files[0]||null)}/></div>
+        : <div className="field"><label>URL</label><input key="url-input" type="text" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://…"/></div>}
+      <div className="field"><label>Libellé (facultatif)</label><input type="text" value={libelle} onChange={e=>setLibelle(e.target.value)} placeholder="Ex. copie reçue de la BCC le 10/12"/></div>
+      <div style={{display:"flex",gap:8}}>
+        <button className="btn" onClick={submit} disabled={busy||!canSubmit}>{busy?"Envoi…":"Ajouter"}</button>
+        <button className="btn-outline" onClick={()=>{setAdding(false);setErr(null);}}>Annuler</button>
+      </div>
+    </div>}
+  </div>;
+}
+
 function DocReferenceDetailModal({item,canEdit,onClose,onSaved}){
   const [editing,setEditing] = useState(false);
   return <Modal title={item.code+" — "+item.referentiel_document} onClose={onClose}>
@@ -1428,6 +1537,8 @@ function DocReferenceDetailModal({item,canEdit,onClose,onSaved}){
 
     {canEdit && !editing && <button className="btn-outline" style={{marginTop:12,width:"100%"}} onClick={()=>setEditing(true)}>Mettre à jour la collecte</button>}
     {editing && <div style={{marginTop:12}}><DocReferenceEditForm item={item} onSave={(u)=>{onSaved(u);setEditing(false);}} onCancel={()=>setEditing(false)}/></div>}
+
+    <AttachmentsSection itemId={item.id} canEdit={canEdit}/>
   </Modal>;
 }
 

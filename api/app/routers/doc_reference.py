@@ -13,13 +13,15 @@ périmètre, au même titre que les admins.
 from datetime import datetime
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi.responses import Response
 from sqlmodel import Session, select
 
 from ..database import get_session
 from ..deps import get_current_user, require_role
-from ..models import DocReferenceItem, User
+from ..models import DocReferenceAttachment, DocReferenceItem, User
 from ..schemas import (
+    DocReferenceAttachmentOut,
     DocReferenceItemCreate,
     DocReferenceItemOut,
     DocReferenceItemUpdate,
@@ -48,6 +50,12 @@ VALID_STATUTS = (
 )
 
 VALID_PORTEES = ("national", "international", "interne")
+
+# Pièces jointes : stockées en base (pas d'espace de stockage objet provisionné
+# pour ce prototype — voir DocReferenceAttachment) — on limite donc la taille
+# et les types acceptés pour rester raisonnable en volume.
+ATTACHMENT_MAX_BYTES = 15 * 1024 * 1024  # 15 Mo
+ATTACHMENT_ALLOWED_EXTENSIONS = (".pdf", ".doc", ".docx", ".png", ".jpg", ".jpeg")
 
 
 @router.get("/pays", response_model=List[str])
@@ -181,3 +189,122 @@ def update_item(
     session.commit()
     session.refresh(item)
     return item
+
+
+# ---------------------------------------------------------------------------
+# Pièces jointes (demande du 15/12/2026 : « ajouter une option de joindre le
+# fichier ou le document (pdf, word, url, etc.) »)
+# ---------------------------------------------------------------------------
+
+@router.get("/{item_id}/attachments", response_model=List[DocReferenceAttachmentOut])
+def list_attachments(
+    item_id: int,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    item = session.get(DocReferenceItem, item_id)
+    if not item:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Entrée du référentiel introuvable")
+    rows = session.exec(
+        select(DocReferenceAttachment)
+        .where(DocReferenceAttachment.doc_reference_item_id == item_id)
+        .order_by(DocReferenceAttachment.created_at.desc())
+    ).all()
+    return rows
+
+
+@router.post("/{item_id}/attachments", response_model=DocReferenceAttachmentOut, status_code=status.HTTP_201_CREATED)
+async def add_attachment(
+    item_id: int,
+    libelle: Optional[str] = Form(None),
+    url: Optional[str] = Form(None),
+    fichier: Optional[UploadFile] = File(None),
+    session: Session = Depends(get_session),
+    current_user: User = Depends(require_role(*EDIT_ROLES)),
+):
+    """Un seul des deux doit être fourni : soit `fichier` (PDF/Word/image),
+    soit `url` (lien externe — site officiel, portail BCC/GAFI...). Rien n'est
+    inventé ni déduit : un champ absent reste absent (pas de placeholder)."""
+    item = session.get(DocReferenceItem, item_id)
+    if not item:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Entrée du référentiel introuvable")
+
+    has_fichier = fichier is not None and fichier.filename
+    has_url = bool(url and url.strip())
+    if has_fichier and has_url:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Choisir soit un fichier, soit une URL — pas les deux à la fois")
+    if not has_fichier and not has_url:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Un fichier ou une URL est requis")
+
+    if has_url:
+        url = url.strip()
+        if not (url.startswith("http://") or url.startswith("https://")):
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="L'URL doit commencer par http:// ou https://")
+        attachment = DocReferenceAttachment(
+            doc_reference_item_id=item_id,
+            kind="lien",
+            url=url,
+            libelle=(libelle or "").strip() or None,
+            ajoute_par=current_user.full_name,
+        )
+    else:
+        nom = fichier.filename
+        ext = ("." + nom.rsplit(".", 1)[-1].lower()) if "." in nom else ""
+        if ext not in ATTACHMENT_ALLOWED_EXTENSIONS:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Type de fichier non pris en charge ({ext or 'sans extension'}) — formats acceptés : {', '.join(ATTACHMENT_ALLOWED_EXTENSIONS)}",
+            )
+        contenu = await fichier.read()
+        if len(contenu) > ATTACHMENT_MAX_BYTES:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=f"Fichier trop volumineux (max {ATTACHMENT_MAX_BYTES // (1024*1024)} Mo)",
+            )
+        attachment = DocReferenceAttachment(
+            doc_reference_item_id=item_id,
+            kind="fichier",
+            nom_fichier=nom,
+            content_type=fichier.content_type,
+            taille_octets=len(contenu),
+            contenu=contenu,
+            libelle=(libelle or "").strip() or None,
+            ajoute_par=current_user.full_name,
+        )
+    session.add(attachment)
+    session.commit()
+    session.refresh(attachment)
+    return attachment
+
+
+@router.get("/attachments/{attachment_id}/download")
+def download_attachment(
+    attachment_id: int,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    attachment = session.get(DocReferenceAttachment, attachment_id)
+    if not attachment:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Pièce jointe introuvable")
+    if attachment.kind != "fichier" or not attachment.contenu:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cette pièce jointe est un lien, pas un fichier téléchargeable")
+    filename = attachment.nom_fichier or f"document-{attachment.id}"
+    return Response(
+        content=attachment.contenu,
+        media_type=attachment.content_type or "application/octet-stream",
+        headers={"Content-Disposition": f'inline; filename="{filename}"'},
+    )
+
+
+@router.delete("/attachments/{attachment_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_attachment(
+    attachment_id: int,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(require_role(*EDIT_ROLES)),
+):
+    attachment = session.get(DocReferenceAttachment, attachment_id)
+    if not attachment:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Pièce jointe introuvable")
+    session.delete(attachment)
+    session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

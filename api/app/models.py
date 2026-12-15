@@ -13,6 +13,7 @@ avant toute exploitation bancaire réelle.
 from datetime import datetime
 from typing import Optional
 
+from sqlalchemy import Column, LargeBinary
 from sqlmodel import Field, SQLModel
 
 
@@ -288,3 +289,33 @@ class DocReferenceItem(SQLModel, table=True):
     )
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class DocReferenceAttachment(SQLModel, table=True):
+    """Pièce jointe d'une entrée de la bibliothèque réglementaire (demande du
+    15/12/2026 : « ajouter une option de joindre le fichier ou le document
+    (pdf, word, url, etc.) »).
+
+    Deux natures possibles :
+    - "fichier" : le binaire est stocké directement en base (`contenu`) — pas
+      d'espace de stockage objet (S3...) provisionné pour ce prototype ; à
+      revoir avant un volume de production important (rubrique 57).
+    - "lien" : simple URL externe (site officiel, portail BCC/GAFI...), sans
+      binaire stocké.
+
+    Plusieurs pièces jointes peuvent coexister sur une même entrée (ex. un
+    lien vers la source officielle, puis le PDF réellement reçu une fois
+    collecté) — rien n'est remplacé ni écrasé automatiquement.
+    """
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    doc_reference_item_id: int = Field(foreign_key="docreferenceitem.id", index=True)
+    kind: str = Field(description="fichier | lien")
+    nom_fichier: Optional[str] = Field(default=None)
+    content_type: Optional[str] = Field(default=None)
+    taille_octets: Optional[int] = Field(default=None)
+    contenu: Optional[bytes] = Field(default=None, sa_column=Column(LargeBinary))
+    url: Optional[str] = Field(default=None)
+    libelle: Optional[str] = Field(default=None, description="Note facultative — ex. 'copie reçue de la BCC le 10/12'")
+    ajoute_par: Optional[str] = Field(default=None, description="Nom de l'utilisateur ayant ajouté la pièce jointe")
+    created_at: datetime = Field(default_factory=datetime.utcnow)

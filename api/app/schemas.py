@@ -250,6 +250,22 @@ class DocReferenceItemCreate(BaseModel):
     emplacement_observations: Optional[str] = None
 
 
+class DocReferenceAttachmentOut(BaseModel):
+    """Métadonnées d'une pièce jointe — jamais le binaire (`contenu`), qui
+    n'est servi que par l'endpoint de téléchargement dédié."""
+
+    id: int
+    doc_reference_item_id: int
+    kind: str
+    nom_fichier: Optional[str]
+    content_type: Optional[str]
+    taille_octets: Optional[int]
+    url: Optional[str]
+    libelle: Optional[str]
+    ajoute_par: Optional[str]
+    created_at: datetime
+
+
 class DocReferenceItemUpdate(BaseModel):
     """Édition du suivi de collecte par l'institution — les champs du fichier
     source (texte, autorité, priorité...) ne sont volontairement pas
