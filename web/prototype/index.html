@@ -261,6 +261,7 @@ const REGWATCH_SEED = [
 const API_BASE = "https://cip-api-production-50e23676.up.railway.app";
 const EDIT_ROLES = ["admin_fonctionnel","responsable_reglementaire","admin_technique"];
 const USER_ADMIN_ROLES = ["admin_fonctionnel","admin_technique"];
+const DOCREF_EDIT_ROLES = ["admin_fonctionnel","admin_technique","responsable_reglementaire","responsable_lbcftp","responsable_kyc"];
 const ROLE_LABELS = {
   admin_fonctionnel: "Admin fonctionnel",
   responsable_lbcftp: "Responsable LBC/FTP",
@@ -300,6 +301,7 @@ async function apiFetch(path, opts={}){
 
 function canEditRegulatory(user){ return !!user && EDIT_ROLES.includes(user.role); }
 function canManageUsers(user){ return !!user && USER_ADMIN_ROLES.includes(user.role); }
+function canEditDocReference(user){ return !!user && DOCREF_EDIT_ROLES.includes(user.role); }
 
 const UserContext = React.createContext(null);
 
@@ -1322,11 +1324,218 @@ function Kyc(){
   </div>;
 }
 
+/* ============================= PAGE : DOCUMENTATION — RÉFÉRENTIEL PAR PAYS =========== */
+// Référentiel documentaire de conformité, par pays (connecté le 15/12/2026 à
+// GET/PATCH /doc-reference — voir app/routers/doc_reference.py). Chargé pour
+// la RDC à partir du fichier fourni par l'institution elle-même
+// (CIP_Referentiel_documentaire_Conformite_RDC.xlsx, 14/12/2026).
+
+function PorteeBadge({portee}){
+  if(portee==="national") return <span className="badge b-navy">RDC — législation nationale</span>;
+  if(portee==="international") return <span className="badge b-amber">Norme internationale</span>;
+  return <span className="badge b-gray">Interne (banque)</span>;
+}
+
+function PrioriteBadge({priorite}){
+  if(priorite==="P1") return <span className="badge b-red">P1 — indispensable</span>;
+  if(priorite==="P3") return <span className="badge b-gray">P3 — archives</span>;
+  return <span className="badge b-amber">P2 — important</span>;
+}
+
+function StatutCollecteBadge({statut}){
+  if(statut==="Validé") return <span className="badge b-green">Validé</span>;
+  if(statut==="Non applicable") return <span className="badge b-gray">Non applicable</span>;
+  if(statut==="En validation") return <span className="badge b-amber">En validation</span>;
+  if(statut==="Reçu") return <span className="badge b-navy">Reçu</span>;
+  return <span className="badge b-gray">{statut||"À rechercher"}</span>;
+}
+
+const DOCREF_STATUTS = ["À rechercher","À collecter","À élaborer","Reçu","En validation","Validé","Non applicable"];
+
+function DocReferenceEditForm({item,onSave,onCancel}){
+  const [form,setForm] = useState({
+    statut_collecte: item.statut_collecte||"À rechercher",
+    responsable_designe: item.responsable_designe||"",
+    date_validation: item.date_validation||"",
+    emplacement_observations: item.emplacement_observations||"",
+    portee: item.portee||"interne",
+  });
+  const [busy,setBusy] = useState(false);
+  const [err,setErr] = useState(null);
+
+  async function save(){
+    setBusy(true); setErr(null);
+    try{
+      const updated = await apiFetch("/doc-reference/"+item.id, {method:"PATCH", body: JSON.stringify(form)});
+      onSave(updated);
+    }catch(e){ setErr(e.message); } finally{ setBusy(false); }
+  }
+
+  return <div>
+    {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>{err}</div>}
+    <div className="field"><label>Statut de collecte</label>
+      <select value={form.statut_collecte} onChange={e=>setForm({...form,statut_collecte:e.target.value})}>
+        {DOCREF_STATUTS.map(s=> <option key={s} value={s}>{s}</option>)}
+      </select>
+    </div>
+    <div className="field"><label>Responsable désigné</label><input type="text" value={form.responsable_designe} onChange={e=>setForm({...form,responsable_designe:e.target.value})}/></div>
+    <div className="field"><label>Date de validation</label><input type="date" value={form.date_validation} onChange={e=>setForm({...form,date_validation:e.target.value})}/></div>
+    <div className="field"><label>Emplacement / observations</label><textarea rows={3} value={form.emplacement_observations} onChange={e=>setForm({...form,emplacement_observations:e.target.value})}/></div>
+    <div className="field"><label>Portée (à corriger si mal classée à l'import)</label>
+      <select value={form.portee} onChange={e=>setForm({...form,portee:e.target.value})}>
+        <option value="national">RDC — législation nationale</option>
+        <option value="international">Norme internationale</option>
+        <option value="interne">Interne (banque)</option>
+      </select>
+    </div>
+    <div style={{display:"flex",gap:8,marginTop:6}}>
+      <button className="btn" onClick={save} disabled={busy}>{busy?"Enregistrement…":"Enregistrer"}</button>
+      <button className="btn-outline" onClick={onCancel}>Annuler</button>
+    </div>
+  </div>;
+}
+
+function DocReferenceDetailModal({item,canEdit,onClose,onSaved}){
+  const [editing,setEditing] = useState(false);
+  return <Modal title={item.code+" — "+item.referentiel_document} onClose={onClose}>
+    <div style={{display:"flex",gap:8,marginBottom:10,flexWrap:"wrap"}}>
+      <PorteeBadge portee={item.portee}/>
+      <PrioriteBadge priorite={item.priorite}/>
+      <StatutCollecteBadge statut={item.statut_collecte}/>
+      {item.modifie_manuellement && <span className="badge b-navy">Corrigé manuellement</span>}
+    </div>
+    <div className="kv"><span className="k">Périmètre</span><span>{item.perimetre}</span></div>
+    <div className="kv"><span className="k">Domaine / cellule</span><span>{item.domaine_cellule}</span></div>
+    <div className="kv"><span className="k">Nature</span><span>{item.nature}</span></div>
+    <div className="kv"><span className="k">Référence / identifiant</span><span className="wrap-cell" style={{maxWidth:260,textAlign:"right"}}>{item.reference_identifiant||"—"}</span></div>
+    <div className="kv"><span className="k">Autorité / propriétaire</span><span>{item.autorite_proprietaire||"—"}</span></div>
+    <div className="kv"><span className="k">Utilisation prévue dans CIP</span><span className="wrap-cell" style={{maxWidth:260,textAlign:"right"}}>{item.utilisation_cip||"—"}</span></div>
+    {item.verification_reserve && <div style={{background:"var(--amber-bg)",color:"#8A6400",fontSize:12.3,padding:"8px 10px",borderRadius:7,margin:"10px 0"}}>⚠ {item.verification_reserve}</div>}
+    {item.lien_source && <div style={{marginBottom:8}}><a href={item.lien_source} target="_blank" rel="noopener noreferrer" style={{fontSize:12,color:"var(--orange)",fontWeight:700}}>Voir la source / le catalogue officiel ↗</a></div>}
+    <div className="kv"><span className="k">Responsable désigné</span><span>{item.responsable_designe||"—"}</span></div>
+    <div className="kv"><span className="k">Date de validation</span><span>{item.date_validation||"—"}</span></div>
+    <div className="kv"><span className="k">Emplacement / observations</span><span className="wrap-cell" style={{maxWidth:260,textAlign:"right"}}>{item.emplacement_observations||"—"}</span></div>
+
+    {canEdit && !editing && <button className="btn-outline" style={{marginTop:12,width:"100%"}} onClick={()=>setEditing(true)}>Mettre à jour la collecte</button>}
+    {editing && <div style={{marginTop:12}}><DocReferenceEditForm item={item} onSave={(u)=>{onSaved(u);setEditing(false);}} onCancel={()=>setEditing(false)}/></div>}
+  </Modal>;
+}
+
+function ReferentielParPaysTab(){
+  const user = React.useContext(UserContext);
+  const canEdit = canEditDocReference(user);
+  const [pays,setPays] = useState([]);
+  const [selectedPays,setSelectedPays] = useState("RDC");
+  const [synthese,setSynthese] = useState(null);
+  const [items,setItems] = useState([]);
+  const [perimetre,setPerimetre] = useState(null);
+  const [loading,setLoading] = useState(true);
+  const [err,setErr] = useState(null);
+  const [q,setQ] = useState("");
+  const [sel,setSel] = useState(null);
+
+  useEffect(()=>{
+    apiFetch("/doc-reference/pays").then(setPays).catch(()=>{});
+  }, []);
+
+  function load(){
+    setLoading(true); setErr(null);
+    Promise.all([
+      apiFetch("/doc-reference/synthese?pays="+encodeURIComponent(selectedPays)),
+      apiFetch("/doc-reference?pays="+encodeURIComponent(selectedPays)),
+    ]).then(([s,i])=>{
+      setSynthese(s); setItems(i);
+      if(!perimetre && s.lignes.length) setPerimetre(s.lignes[0].perimetre);
+    }).catch(e=>setErr(e.message)).finally(()=>setLoading(false));
+  }
+  useEffect(load, [selectedPays]);
+
+  function handleSaved(updated){
+    setItems(items.map(i=>i.id===updated.id?updated:i));
+    setSel(updated);
+    load(); // rafraîchit aussi la synthèse (statut peut avoir changé)
+  }
+
+  const filtered = items.filter(i=>{
+    if(perimetre && i.perimetre!==perimetre) return false;
+    if(q){
+      const hay = (i.code+" "+i.referentiel_document+" "+(i.reference_identifiant||"")+" "+(i.autorite_proprietaire||"")).toLowerCase();
+      if(!hay.includes(q.toLowerCase())) return false;
+    }
+    return true;
+  });
+
+  const PAYS_LABELS = {RDC:"République démocratique du Congo (RDC)"};
+
+  return <div>
+    <div className="toolbar">
+      <span style={{fontSize:12.3,color:"var(--muted)",fontWeight:600}}>Pays :</span>
+      <select value={selectedPays} onChange={e=>{setSelectedPays(e.target.value); setPerimetre(null);}}>
+        {pays.length===0 && <option value="RDC">RDC</option>}
+        {pays.map(p=> <option key={p} value={p}>{PAYS_LABELS[p]||p}</option>)}
+      </select>
+      <span style={{fontSize:11.5,color:"var(--muted)"}}>D'autres pays pourront être ajoutés au fur et à mesure (filiales/correspondants du groupe) — se rapprocher de l'administrateur technique.</span>
+    </div>
+
+    {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>Connexion à l'API impossible : {err}</div>}
+    {loading && <div className="empty">Chargement du référentiel…</div>}
+
+    {!loading && !err && synthese && <div>
+      <div className="grid grid-4" style={{marginBottom:14}}>
+        <KPI label="Référentiels (total)" value={synthese.total.total} sub={synthese.total.restant+" restant(s) à traiter"}/>
+        <KPI label="P1 — indispensables" value={synthese.total.p1}/>
+        <KPI label="Validés" value={synthese.total.valides} sub={synthese.total.pct_valide+"% du total"}/>
+        <KPI label="Restant à collecter" value={synthese.total.restant}/>
+      </div>
+
+      <div className="card" style={{marginBottom:14,background:"#F7F9FC"}}>
+        <div style={{fontSize:12,fontWeight:700,color:"var(--navy)",marginBottom:6}}>Légende</div>
+        <div style={{display:"flex",gap:16,flexWrap:"wrap",fontSize:12.2,color:"var(--muted)"}}>
+          <span><PorteeBadge portee="national"/> — texte de la législation RDC (BCC, CENAREF, OHADA, ministères)</span>
+          <span><PorteeBadge portee="international"/> — norme de référence s'appliquant à toutes les filiales (GAFI, Bâle, Wolfsberg, ISO, listes de sanctions)</span>
+          <span><PorteeBadge portee="interne"/> — politique ou procédure propre à la banque</span>
+        </div>
+      </div>
+
+      <Tabs tabs={synthese.lignes.map(l=>({id:l.perimetre,label:l.perimetre+" ("+l.valides+"/"+l.total+")"}))} active={perimetre} onChange={setPerimetre}/>
+
+      <Toolbar>
+        <SearchBox value={q} onChange={setQ} placeholder="Rechercher un code, un document, une autorité…"/>
+        <button className="btn-outline" onClick={load}>Rafraîchir</button>
+      </Toolbar>
+
+      <div className="card">
+        <table>
+          <thead><tr><th style={{width:80}}>Code</th><th>Référentiel / document</th><th>Portée</th><th>Priorité</th><th>Statut de collecte</th><th>Responsable</th></tr></thead>
+          <tbody>
+            {filtered.map(i=>(
+              <tr key={i.id} style={{cursor:"pointer"}} onClick={()=>setSel(i)}>
+                <td style={{fontWeight:700,whiteSpace:"nowrap"}}>{i.code}</td>
+                <td className="wrap-cell" style={{maxWidth:320}}>
+                  {i.referentiel_document}
+                  {i.reference_identifiant && <div style={{fontSize:11.3,color:"var(--muted)"}}>{i.reference_identifiant}</div>}
+                </td>
+                <td><PorteeBadge portee={i.portee}/></td>
+                <td><PrioriteBadge priorite={i.priorite}/></td>
+                <td><StatutCollecteBadge statut={i.statut_collecte}/></td>
+                <td className="wrap-cell" style={{maxWidth:140}}>{i.responsable_designe||"—"}</td>
+              </tr>
+            ))}
+            {filtered.length===0 && <tr><td colSpan="6" className="empty">Aucune entrée ne correspond aux filtres.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </div>}
+
+    {sel && <DocReferenceDetailModal item={sel} canEdit={canEdit} onClose={()=>setSel(null)} onSaved={handleSaved}/>}
+  </div>;
+}
+
 /* ============================= PAGE : DOCUMENTATION ============================= */
 
 function Documentation(){
   const [tab,setTab] = useState("biblio");
-  const tabs = [{id:"biblio",label:"Bibliothèque réglementaire"},{id:"ocr",label:"Import & OCR"},{id:"versions",label:"Versions & comparaisons"}];
+  const tabs = [{id:"biblio",label:"Bibliothèque réglementaire"},{id:"referentiel_pays",label:"Référentiel documentaire par pays"},{id:"ocr",label:"Import & OCR"},{id:"versions",label:"Versions & comparaisons"}];
   return <div>
     <h1 className="page-title">05 — Documentation réglementaire</h1>
     <p className="page-desc">Mémoire réglementaire et institutionnelle de la banque : lois, instructions, politiques, procédures et correspondances.</p>
@@ -1344,6 +1553,7 @@ function Documentation(){
         </table>
       </div>
     </div>}
+    {tab==="referentiel_pays" && <ReferentielParPaysTab/>}
     {tab==="ocr" && <div>
       <StatusBanner level="planned"/>
       <div className="card">

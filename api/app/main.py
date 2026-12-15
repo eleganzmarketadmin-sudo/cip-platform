@@ -4,7 +4,17 @@ from fastapi.responses import RedirectResponse
 
 from .config import settings
 from .database import init_db
-from .routers import auth, obligations, audit, institutions, regulatory_pack, articles, bulk_import, users
+from .routers import (
+    auth,
+    obligations,
+    audit,
+    institutions,
+    regulatory_pack,
+    articles,
+    bulk_import,
+    users,
+    doc_reference,
+)
 
 app = FastAPI(
     title=f"{settings.product_name} — API",
@@ -35,6 +45,7 @@ app.include_router(regulatory_pack.router)
 app.include_router(articles.router)
 app.include_router(bulk_import.router)
 app.include_router(users.router)
+app.include_router(doc_reference.router)
 
 
 @app.on_event("startup")
@@ -63,6 +74,18 @@ def on_startup():
         from .bulk_import_bcc_loader import run as load_bcc_corpus
 
         load_bcc_corpus()
+
+    if settings.run_bulk_import_doc_reference:
+        # Déclenché une fois par CIP_RUN_BULK_IMPORT_DOCREF=true : charge le
+        # référentiel documentaire RDC (228 lignes, 4 périmètres) fourni par
+        # l'institution le 14/12/2026 — demande explicite du 15/12/2026 :
+        # "mettre en place un menu référentiel documentaire par pays [...]
+        # utiliser le tableau en attache pour la RDC". Idempotent (upsert par
+        # pays+périmètre+code, voir doc_reference_loader.py) : désactiver la
+        # variable une fois l'import confirmé.
+        from .doc_reference_loader import run as load_doc_reference
+
+        load_doc_reference()
 
 
 @app.get("/health", tags=["Santé"])

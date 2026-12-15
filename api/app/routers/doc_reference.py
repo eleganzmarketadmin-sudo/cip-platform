@@ -1,0 +1,131 @@
+"""Référentiel documentaire de conformité, par pays (rubrique 65 — demande du
+15/12/2026 : « mettre en place un menu référentiel documentaire par pays »,
+en utilisant pour la RDC le fichier fourni par l'institution elle-même,
+CIP_Referentiel_documentaire_Conformite_RDC.xlsx du 14/12/2026).
+
+Accessible en lecture à tout utilisateur authentifié (comme le pack
+réglementaire — ce n'est pas une donnée confidentielle propre à une
+institution). Seul le SUIVI DE COLLECTE (statut, responsable, date de
+validation, observations) est modifiable, et réservé aux rôles métier
+concernés : chaque "Responsable" de département peut corriger son propre
+périmètre, au même titre que les admins.
+"""
+from datetime import datetime
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlmodel import Session, select
+
+from ..database import get_session
+from ..deps import get_current_user, require_role
+from ..models import DocReferenceItem, User
+from ..schemas import (
+    DocReferenceItemOut,
+    DocReferenceItemUpdate,
+    DocReferenceSynthese,
+    DocReferenceSyntheseLigne,
+)
+
+router = APIRouter(prefix="/doc-reference", tags=["Documentation réglementaire — Référentiel par pays"])
+
+EDIT_ROLES = (
+    "admin_fonctionnel",
+    "admin_technique",
+    "responsable_reglementaire",
+    "responsable_lbcftp",
+    "responsable_kyc",
+)
+
+VALID_STATUTS = (
+    "À rechercher",
+    "À collecter",
+    "À élaborer",
+    "Reçu",
+    "En validation",
+    "Validé",
+    "Non applicable",
+)
+
+
+@router.get("/pays", response_model=List[str])
+def list_pays(
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    """Pays disponibles dans le référentiel — alimente le menu pays du front."""
+    rows = session.exec(select(DocReferenceItem.pays).distinct()).all()
+    return sorted(rows)
+
+
+@router.get("", response_model=List[DocReferenceItemOut])
+def list_items(
+    pays: str = "RDC",
+    perimetre: Optional[str] = None,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    query = select(DocReferenceItem).where(DocReferenceItem.pays == pays)
+    if perimetre:
+        query = query.where(DocReferenceItem.perimetre == perimetre)
+    query = query.order_by(DocReferenceItem.perimetre, DocReferenceItem.code)
+    return session.exec(query).all()
+
+
+@router.get("/synthese", response_model=DocReferenceSynthese)
+def synthese(
+    pays: str = "RDC",
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    """Équivalent live de la feuille "Synthèse" du fichier source : calculé à
+    partir de l'état réel de la base, jamais des chiffres figés du fichier
+    d'origine (qui ne reflètent que l'instantané du 14/12/2026)."""
+    items = session.exec(select(DocReferenceItem).where(DocReferenceItem.pays == pays)).all()
+    if not items:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Aucun référentiel pour le pays « {pays} »")
+
+    def ligne_pour(perimetre: Optional[str], subset: list) -> DocReferenceSyntheseLigne:
+        total = len(subset)
+        p1 = sum(1 for i in subset if i.priorite == "P1")
+        p2 = sum(1 for i in subset if i.priorite == "P2")
+        p3 = sum(1 for i in subset if i.priorite == "P3")
+        valides = sum(1 for i in subset if i.statut_collecte == "Validé")
+        non_applicables = sum(1 for i in subset if i.statut_collecte == "Non applicable")
+        restant = total - valides - non_applicables
+        pct = round(100 * valides / total, 1) if total else 0.0
+        return DocReferenceSyntheseLigne(
+            perimetre=perimetre or "TOTAL", total=total, p1=p1, p2=p2, p3=p3,
+            valides=valides, non_applicables=non_applicables, restant=restant, pct_valide=pct,
+        )
+
+    perimetres = sorted(set(i.perimetre for i in items))
+    lignes = [ligne_pour(p, [i for i in items if i.perimetre == p]) for p in perimetres]
+    total = ligne_pour(None, items)
+    return DocReferenceSynthese(pays=pays, lignes=lignes, total=total)
+
+
+@router.patch("/{item_id}", response_model=DocReferenceItemOut)
+def update_item(
+    item_id: int,
+    payload: DocReferenceItemUpdate,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(require_role(*EDIT_ROLES)),
+):
+    item = session.get(DocReferenceItem, item_id)
+    if not item:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Entrée du référentiel introuvable")
+
+    data = payload.model_dump(exclude_unset=True)
+    if "statut_collecte" in data and data["statut_collecte"] not in VALID_STATUTS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Statut de collecte invalide — valeurs possibles : {', '.join(VALID_STATUTS)}",
+        )
+    for field, value in data.items():
+        setattr(item, field, value)
+    item.modifie_manuellement = True
+    item.updated_at = datetime.utcnow()
+    session.add(item)
+    session.commit()
+    session.refresh(item)
+    return item

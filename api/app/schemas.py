@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional
+from typing import List, Optional
 
 from pydantic import BaseModel, EmailStr
 
@@ -198,3 +198,57 @@ class IngestionSummary(BaseModel):
         "Extraction automatique non vérifiée juridiquement. Vérifiez et corrigez "
         "le thème, les articles et le statut de conformité avant toute décision."
     )
+
+
+class DocReferenceItemOut(BaseModel):
+    id: int
+    pays: str
+    perimetre: str
+    code: str
+    domaine_cellule: str
+    nature: str
+    portee: str
+    reference_identifiant: Optional[str]
+    referentiel_document: str
+    autorite_proprietaire: Optional[str]
+    priorite: str
+    utilisation_cip: Optional[str]
+    lien_source: Optional[str]
+    verification_reserve: Optional[str]
+    statut_collecte: str
+    responsable_designe: Optional[str]
+    date_validation: Optional[str]
+    emplacement_observations: Optional[str]
+    modifie_manuellement: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class DocReferenceItemUpdate(BaseModel):
+    """Édition du suivi de collecte par l'institution — les champs du fichier
+    source (texte, autorité, priorité...) ne sont volontairement pas
+    modifiables ici : seule la progression de collecte l'est."""
+
+    statut_collecte: Optional[str] = None
+    responsable_designe: Optional[str] = None
+    date_validation: Optional[str] = None
+    emplacement_observations: Optional[str] = None
+    portee: Optional[str] = None  # correction possible si l'import initial a mal classé national/international
+
+
+class DocReferenceSyntheseLigne(BaseModel):
+    perimetre: str
+    total: int
+    p1: int
+    p2: int
+    p3: int
+    valides: int
+    non_applicables: int
+    restant: int
+    pct_valide: float
+
+
+class DocReferenceSynthese(BaseModel):
+    pays: str
+    lignes: List[DocReferenceSyntheseLigne]
+    total: DocReferenceSyntheseLigne

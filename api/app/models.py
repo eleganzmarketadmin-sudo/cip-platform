@@ -217,3 +217,74 @@ class RegulatoryArticle(SQLModel, table=True):
     modifie_manuellement: bool = Field(default=False)
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class DocReferenceItem(SQLModel, table=True):
+    """Référentiel documentaire de conformité, PAR PAYS (rubrique 65 — demande
+    du 15/12/2026 : « menu référentiel documentaire par pays », chargé pour la
+    RDC à partir du fichier fourni par l'institution elle-même
+    (CIP_Referentiel_documentaire_Conformite_RDC.xlsx, 14/12/2026).
+
+    Données de référence GLOBALES (pas de institution_id), comme RegulatoryText :
+    un référentiel documentaire par pays est partagé par toutes les
+    institutions d'un même pays, pas propre à une seule banque.
+
+    Ce n'est PAS un corpus de textes déjà extraits (contrairement à
+    RegulatoryText/RegulatoryArticle) : c'est un INVENTAIRE DE COLLECTE — la
+    liste des référentiels (textes nationaux, normes internationales,
+    politiques internes, listes externes, registres...) que la Direction de
+    la Conformité doit rechercher, obtenir, vérifier et valider, avec le statut
+    d'avancement de cette collecte. Voir le fichier source pour le guide de
+    lecture complet (feuille "Synthèse").
+    """
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    pays: str = Field(default="RDC", index=True, description="Pays du référentiel — ex. RDC")
+    perimetre: str = Field(
+        index=True,
+        description="Département/cellule CIP concerné : LBC-FTP | Conformité réglementaire | "
+        "KYC et Éthique | Pilotage transversal",
+    )
+    code: str = Field(index=True, description="Identifiant de la ligne dans le fichier source (ex. AML-001)")
+    domaine_cellule: str = Field(description="Cadre/cellule au sein du périmètre (ex. 'Cadre LBC/FTP')")
+    nature: str = Field(
+        description="Texte RDC | Standard / guide | Liste externe | Politique interne | Procédure | "
+        "Méthodologie | Registre / modèle | Donnée / preuve | À rechercher"
+    )
+    portee: str = Field(
+        default="interne",
+        description="national (texte RDC — BCC, CENAREF, OHADA, ministères) | international (norme de "
+        "référence s'appliquant à tous — GAFI, Bâle, Wolfsberg, ISO, ONU, listes de sanctions "
+        "étrangères) | interne (politique/procédure propre à la banque) — déduit de l'autorité "
+        "lors de l'import, modifiable si l'import initial s'est trompé",
+    )
+    reference_identifiant: Optional[str] = Field(default=None, description="Ex. 'Loi 22/068 du 27/12/2022'")
+    referentiel_document: str = Field(description="Intitulé du référentiel ou document")
+    autorite_proprietaire: Optional[str] = Field(default=None, description="Ex. BCC, CENAREF, GAFI, OHADA, ISO...")
+    priorite: str = Field(
+        default="P2",
+        description="P1 (indispensable — priorité de projet, pas qualification juridique) | "
+        "P2 (important) | P3 (archives / complément)",
+    )
+    utilisation_cip: Optional[str] = Field(default=None, description="Usage prévu dans CIP une fois collecté")
+    lien_source: Optional[str] = Field(default=None, description="Page officielle ou catalogue — pas toujours un PDF direct")
+    verification_reserve: Optional[str] = Field(
+        default=None, description="Réserve de vérification — référence repérée ≠ texte intégral contrôlé ≠ vigueur confirmée"
+    )
+
+    # --- Champs de suivi de collecte, à renseigner par l'institution ---
+    statut_collecte: str = Field(
+        default="À rechercher",
+        description="À rechercher → À collecter / À élaborer → Reçu → En validation → Validé → Non applicable",
+    )
+    responsable_designe: Optional[str] = Field(default=None)
+    date_validation: Optional[str] = Field(default=None)
+    emplacement_observations: Optional[str] = Field(default=None)
+
+    modifie_manuellement: bool = Field(
+        default=False,
+        description="Passe à True dès qu'un utilisateur corrige le suivi de collecte — protège ces saisies "
+        "humaines d'un ré-import ultérieur du fichier source",
+    )
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
