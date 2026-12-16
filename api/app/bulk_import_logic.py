@@ -16,6 +16,7 @@ from typing import Iterable
 from sqlmodel import Session, select
 
 from .models import AuditLog, RegulatoryArticle, RegulatoryText
+from .reconciliation import canonical_key
 
 
 @dataclass
@@ -55,6 +56,7 @@ def apply_bulk_import(
                           "qualite_extraction", "doublon_note", "niveau_confiance"):
                 if field in item:
                     setattr(text, field, item[field])
+            text.cle_canonique = canonical_key(text.reference, text.titre)
             text.updated_at = datetime.utcnow()
             session.add(text)
             old_articles = session.exec(
@@ -83,6 +85,7 @@ def apply_bulk_import(
                 version_document=item.get("version_document"),
                 qualite_extraction=item.get("qualite_extraction", "ok"),
                 doublon_note=item.get("doublon_note"),
+                cle_canonique=canonical_key(reference, item.get("titre", reference)),
             )
             session.add(text)
             session.flush()

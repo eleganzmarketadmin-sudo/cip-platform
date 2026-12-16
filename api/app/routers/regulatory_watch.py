@@ -18,6 +18,7 @@ from .. import ingestion
 from ..database import get_session
 from ..deps import get_current_user, require_role
 from ..models import RegulatoryWatchArticle, RegulatoryWatchAttachment, RegulatoryWatchItem, User
+from ..reconciliation import canonical_key
 from ..schemas import (
     RegulatoryWatchAttachmentOut,
     RegulatoryWatchItemCreate,
@@ -76,7 +77,10 @@ def create_watch_item(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"Statut de suivi invalide — valeurs possibles : {', '.join(VALID_STATUTS_SUIVI)}",
         )
-    item = RegulatoryWatchItem(**payload.model_dump(), modifie_manuellement=True)
+    item = RegulatoryWatchItem(
+        **payload.model_dump(), modifie_manuellement=True,
+        cle_canonique=canonical_key(payload.source, payload.titre),
+    )
     session.add(item)
     session.commit()
     session.refresh(item)
@@ -115,6 +119,8 @@ def update_watch_item(
         )
     for field, value in data.items():
         setattr(item, field, value)
+    if "titre" in data or "source" in data:
+        item.cle_canonique = canonical_key(item.source, item.titre)
     item.modifie_manuellement = True
     item.updated_at = datetime.utcnow()
     session.add(item)

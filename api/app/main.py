@@ -63,6 +63,22 @@ app.include_router(sanctions_index.router)
 @app.on_event("startup")
 def on_startup():
     init_db()
+
+    # Rapprochement entre menus (demande du 16/12/2026 : « il faut une clé ID
+    # unique à un texte créé afin d'avoir une cohérence et continuité dans la
+    # plateforme ») — calcule `cle_canonique` pour toute ligne qui ne l'a pas
+    # encore (colonne neuve ajoutée par _add_missing_columns ci-dessus, ou
+    # entrée créée depuis l'interface). PAS gardé par une variable
+    # d'environnement à usage unique comme les imports en masse ci-dessous :
+    # exécuté à chaque démarrage, pour rester à jour, mais sans coût notable
+    # (quelques centaines de lignes). Voir app/reconciliation.py.
+    from .database import engine as _engine
+    from .reconciliation import backfill_canonical_keys
+    from sqlmodel import Session as _Session
+
+    with _Session(_engine) as _session:
+        backfill_canonical_keys(_session)
+
     if settings.seed_demo_on_startup:
         # Déploiement préprod de test uniquement (CIP_SEED_DEMO=true) : charge
         # le pack réglementaire RDC et l'institution de démonstration. Ne

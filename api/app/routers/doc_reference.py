@@ -21,6 +21,7 @@ from sqlmodel import Session, select
 
 from .. import ingestion
 from ..database import get_session
+from ..reconciliation import canonical_key, find_candidates
 from ..deps import EXPORT_ROLES, get_current_user, require_role
 from ..export_utils import build_pdf_table, build_xlsx_table
 from ..models import DocReferenceArticle, DocReferenceAttachment, DocReferenceItem, RegulatoryText, User
@@ -31,6 +32,11 @@ from ..schemas import (
     DocReferenceItemUpdate,
     DocReferenceSynthese,
     DocReferenceSyntheseLigne,
+    ReconciliationCandidateOut,
+    ReconciliationConfirmIn,
+    ReconciliationConfirmOut,
+    ReconciliationScanOut,
+    ReconciliationSuggestionOut,
 )
 
 router = APIRouter(prefix="/doc-reference", tags=["Documentation réglementaire — Bibliothèque réglementaire (référentiel par pays)"])
@@ -128,7 +134,11 @@ def create_item(
         )
     data = payload.model_dump()
     data.update(pays=pays, perimetre=perimetre, code=code)
-    item = DocReferenceItem(**data, modifie_manuellement=True)
+    item = DocReferenceItem(
+        **data,
+        modifie_manuellement=True,
+        cle_canonique=canonical_key(payload.reference_identifiant, payload.referentiel_document),
+    )
     session.add(item)
     session.commit()
     session.refresh(item)
@@ -166,6 +176,117 @@ def synthese(
     lignes = [ligne_pour(p, [i for i in items if i.perimetre == p]) for p in perimetres]
     total = ligne_pour(None, items)
     return DocReferenceSynthese(pays=pays, lignes=lignes, total=total)
+
+
+@router.get("/reconciliation-suggestions", response_model=ReconciliationScanOut)
+def reconciliation_suggestions(
+    pays: str = "RDC",
+    session: Session = Depends(get_session),
+    current_user: User = Depends(require_role(*EDIT_ROLES)),
+):
+    """Rapprochement entre la bibliothèque réglementaire et le Pack
+    réglementaire RDC (demande du 16/12/2026 : « il n'est pas possible que
+    dans la même plateforme une instruction soit dispo dans un menu et pas
+    dans un autre [...] croiser ramener les infos et détail existant »).
+
+    Remplace une recherche manuelle dans ~100+ textes par une liste courte de
+    SUGGESTIONS à valider. Ne modifie RIEN en base — voir
+    /reconciliation-confirm pour appliquer un choix, et
+    app/reconciliation.py pour le rappel de la règle « jamais déduit
+    automatiquement » (honnêteté réglementaire, rubrique 53).
+
+    Deux niveaux de confiance, pour ne jamais présenter une simple
+    ressemblance textuelle comme une certitude :
+    - `fiables` (clé canonique identique — même type de texte, même numéro,
+      même modification) : une seule vraie correspondance plausible,
+      sélectionnable en lot.
+    - `a_verifier` (ressemblance d'intitulé seulement) : à examiner un par un,
+      jamais présélectionné.
+    """
+    pack_texts = session.exec(select(RegulatoryText)).all()
+    pack_index = [(t.id, t.reference, t.titre, t.cle_canonique) for t in pack_texts]
+
+    items = session.exec(
+        select(DocReferenceItem).where(
+            DocReferenceItem.pays == pays,
+            DocReferenceItem.regulatory_text_id.is_(None),
+            DocReferenceItem.statut_collecte != "Non applicable",
+        )
+    ).all()
+
+    fiables, a_verifier, sans_candidat = [], [], 0
+    for item in items:
+        candidats = find_candidates(item.reference_identifiant, item.referentiel_document, pack_index)
+        if not candidats:
+            sans_candidat += 1
+            continue
+        suggestion = ReconciliationSuggestionOut(
+            doc_reference_item_id=item.id,
+            code=item.code,
+            perimetre=item.perimetre,
+            reference_identifiant=item.reference_identifiant,
+            referentiel_document=item.referentiel_document,
+            statut_collecte=item.statut_collecte,
+            candidats=[
+                ReconciliationCandidateOut(
+                    regulatory_text_id=c.regulatory_text_id, reference=c.reference,
+                    titre=c.titre, methode=c.methode, confiance=c.confiance,
+                )
+                for c in candidats
+            ],
+        )
+        if candidats[0].methode == "cle_canonique":
+            fiables.append(suggestion)
+        else:
+            a_verifier.append(suggestion)
+
+    return ReconciliationScanOut(
+        total_sans_lien=len(items), fiables=fiables, a_verifier=a_verifier, sans_candidat=sans_candidat,
+    )
+
+
+@router.post("/reconciliation-confirm", response_model=ReconciliationConfirmOut)
+def reconciliation_confirm(
+    payload: ReconciliationConfirmIn,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(require_role(*EDIT_ROLES)),
+):
+    """Applique les rapprochements choisis par l'utilisateur (jamais
+    appliqués automatiquement par /reconciliation-suggestions ci-dessus —
+    cette confirmation EST l'action humaine explicite qu'exige le champ
+    DocReferenceItem.regulatory_text_id)."""
+    confirmes = 0
+    echecs: list[str] = []
+    items_out = []
+    for lien in payload.liens:
+        item = session.get(DocReferenceItem, lien.doc_reference_item_id)
+        if not item:
+            echecs.append(f"Entrée {lien.doc_reference_item_id} introuvable")
+            continue
+        text = session.get(RegulatoryText, lien.regulatory_text_id)
+        if not text:
+            echecs.append(f"Texte du pack {lien.regulatory_text_id} introuvable (entrée {item.code})")
+            continue
+        item.regulatory_text_id = text.id
+        # Le texte existe effectivement dans le pack réglementaire : on fait
+        # avancer le statut de collecte s'il n'est pas déjà plus avancé
+        # (jamais en arrière, et jamais sur "Validé"/"Non applicable" qui
+        # restent des décisions humaines distinctes).
+        if item.statut_collecte in ("À rechercher", "À collecter", "À élaborer"):
+            item.statut_collecte = "Reçu"
+        item.modifie_manuellement = True
+        item.updated_at = datetime.utcnow()
+        session.add(item)
+        confirmes += 1
+        items_out.append(item)
+    session.commit()
+    for item in items_out:
+        session.refresh(item)
+    # Retourné comme dict (pas ReconciliationConfirmOut(...) directement) pour
+    # laisser FastAPI appliquer sa propre conversion depuis les attributs des
+    # instances SQLModel de `items_out` (un constructeur pydantic direct
+    # exigerait des dicts déjà compatibles, ce que ne sont pas des objets ORM).
+    return {"confirmes": confirmes, "echecs": echecs, "items": items_out}
 
 
 _DOCREF_EXPORT_HEADERS = [
@@ -263,6 +384,8 @@ def update_item(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Texte du pack réglementaire introuvable")
     for field, value in data.items():
         setattr(item, field, value)
+    if "reference_identifiant" in data or "referentiel_document" in data:
+        item.cle_canonique = canonical_key(item.reference_identifiant, item.referentiel_document)
     item.modifie_manuellement = True
     item.updated_at = datetime.utcnow()
     session.add(item)

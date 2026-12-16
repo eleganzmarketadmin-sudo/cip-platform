@@ -17,6 +17,7 @@ from sqlmodel import Session, select
 
 from .database import engine
 from .models import DocReferenceItem
+from .reconciliation import canonical_key
 
 DATA_FILE = os.path.join(os.path.dirname(__file__), "data", "doc_reference_rdc.json")
 
@@ -45,10 +46,13 @@ def run() -> None:
                     continue
                 for field, value in row.items():
                     setattr(existing, field, value)
+                existing.cle_canonique = canonical_key(existing.reference_identifiant, existing.referentiel_document)
                 session.add(existing)
                 updated += 1
             else:
-                session.add(DocReferenceItem(**row))
+                item = DocReferenceItem(**row)
+                item.cle_canonique = canonical_key(item.reference_identifiant, item.referentiel_document)
+                session.add(item)
                 created += 1
         session.commit()
 

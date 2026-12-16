@@ -23,6 +23,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFil
 from sqlmodel import Session, select
 
 from .. import ingestion
+from ..reconciliation import canonical_key
 from ..database import get_session
 from ..deps import get_current_user, require_role
 from ..models import AuditLog, Obligation, RegulatoryArticle, RegulatoryText, RegulatoryTextAttachment, User
@@ -164,6 +165,7 @@ def create_regulatory_text(
         niveau_confiance="source_unique",
         texte_integral_disponible=False,
         modifie_manuellement=True,
+        cle_canonique=canonical_key(payload.reference, payload.titre),
     )
     session.add(text)
     _log(session, current_user, "regulatory_text.create", f"Création manuelle {text.reference}")
@@ -182,8 +184,11 @@ def update_regulatory_text(
     text = session.get(RegulatoryText, text_id)
     if not text:
         raise HTTPException(status_code=404, detail="Texte réglementaire introuvable")
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    data = payload.model_dump(exclude_unset=True)
+    for field, value in data.items():
         setattr(text, field, value)
+    if "reference" in data or "titre" in data:
+        text.cle_canonique = canonical_key(text.reference, text.titre)
     text.modifie_manuellement = True
     text.updated_at = datetime.utcnow()
     session.add(text)
@@ -339,6 +344,7 @@ async def upload_regulatory_text(
         source_fichier=fichier.filename,
         qualite_extraction=result.qualite_extraction,
         nb_articles=len(result.articles),
+        cle_canonique=canonical_key(result.reference, result.titre),
     )
     session.add(text)
     session.flush()  # pour obtenir text.id avant de créer les articles liés

@@ -187,6 +187,19 @@ class RegulatoryText(SQLModel, table=True):
     # l'ALTER TABLE sur les lignes existantes ; Optional=None l'évite proprement.
     updated_at: Optional[datetime] = Field(default=None)
 
+    # --- Ajout du 16/12/2026 : rapprochement entre menus (demande « il faut
+    # une clé ID unique à un texte créé afin d'avoir une cohérence et
+    # continuité dans la plateforme »). Calculée automatiquement (voir
+    # app/reconciliation.py : type de texte + numéro + modification), jamais
+    # saisie à la main — sert uniquement à SUGGÉRER un rapprochement avec la
+    # bibliothèque documentaire (DocReferenceItem.regulatory_text_id reste le
+    # seul lien réellement utilisé par la plateforme, toujours confirmé par
+    # un humain).
+    cle_canonique: Optional[str] = Field(
+        default=None, index=True,
+        description="Clé de rapprochement calculée (type de texte + numéro + modification) — jamais un identifiant juridique officiel",
+    )
+
 
 class RegulatoryTextAttachment(SQLModel, table=True):
     """Fichier PDF source réellement rattaché à un RegulatoryText (rubrique 65).
@@ -367,6 +380,14 @@ class DocReferenceItem(SQLModel, table=True):
     source_extraction_attachment_id: Optional[int] = Field(
         default=None,
         description="Pièce jointe (DocReferenceAttachment) à partir de laquelle l'extraction ci-dessus a été faite",
+    )
+
+    # --- Ajout du 16/12/2026 : voir le même champ sur RegulatoryText —
+    # utilisé par app/reconciliation.py pour suggérer un rapprochement avec
+    # un texte déjà collecté dans le Pack réglementaire RDC.
+    cle_canonique: Optional[str] = Field(
+        default=None, index=True,
+        description="Clé de rapprochement calculée (type de texte + numéro + modification) — jamais un identifiant juridique officiel",
     )
 
     created_at: datetime = Field(default_factory=datetime.utcnow)
@@ -585,6 +606,15 @@ class RegulatoryWatchItem(SQLModel, table=True):
         description="Extrait automatique (début du texte, non reformulé) — jamais affiché comme un résumé validé",
     )
     source_extraction_attachment_id: Optional[int] = Field(default=None)
+
+    # --- Ajout du 16/12/2026 : même clé de rapprochement que RegulatoryText
+    # et DocReferenceItem (voir app/reconciliation.py), pour qu'une entrée de
+    # veille devenue un texte publié puisse un jour être reliée au même texte
+    # dans le pack réglementaire et la bibliothèque documentaire.
+    cle_canonique: Optional[str] = Field(
+        default=None, index=True,
+        description="Clé de rapprochement calculée (type de texte + numéro + modification) — jamais un identifiant juridique officiel",
+    )
 
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)

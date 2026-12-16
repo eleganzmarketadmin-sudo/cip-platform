@@ -1059,6 +1059,7 @@ function RegulatoryTextPage({text,canEdit,onBack,onTextUpdated}){
         <div className="kv"><span className="k">Nombre d'articles/sections</span><span>{current.nb_articles}</span></div>
         <div className="kv"><span className="k">Statut</span><span>{current.statut}</span></div>
         {current.lien_source && <div style={{marginTop:10}}><a href={current.lien_source} target="_blank" rel="noopener noreferrer" style={{fontSize:12,color:"var(--orange)",fontWeight:700}}>Voir la source ↗</a></div>}
+        {current.cle_canonique && <div style={{fontSize:10.5,color:"var(--muted)",marginTop:10}}>Clé de rapprochement : <code>{current.cle_canonique}</code> — identique à celle de la bibliothèque réglementaire une fois rapprochée (voir « 🔗 Rapprocher avec le Pack réglementaire »).</div>}
 
         {current.pdf_disponible && <button
           className="btn-outline"
@@ -2782,6 +2783,7 @@ function DocReferenceEditForm({item,onSave,onCancel}){
   const [busy,setBusy] = useState(false);
   const [err,setErr] = useState(null);
   const [textes,setTextes] = useState([]);
+  const [filtreTextes,setFiltreTextes] = useState("");
 
   // Chargé seulement pour permettre le rapprochement manuel avec le Pack
   // réglementaire RDC une fois le document effectivement collecté (demande du
@@ -2815,11 +2817,20 @@ function DocReferenceEditForm({item,onSave,onCancel}){
       </select>
     </div>
     <div className="field"><label>Texte correspondant dans le Pack réglementaire RDC</label>
-      <select value={form.regulatory_text_id} onChange={e=>setForm({...form,regulatory_text_id:e.target.value})}>
+      <div style={{fontSize:11,color:"var(--muted)",marginBottom:4}}>
+        Plutôt que de chercher un par un parmi {textes.length} textes, utilisez <b>🔗 Rapprocher avec le Pack
+        réglementaire</b> dans la barre d'outils de la bibliothèque — il propose directement les correspondances
+        les plus probables. Le filtre ci-dessous reste utile pour un cas isolé.
+      </div>
+      <input type="text" placeholder="Filtrer la liste (référence ou intitulé)…" value={filtreTextes} onChange={e=>setFiltreTextes(e.target.value)} style={{marginBottom:6}}/>
+      <select value={form.regulatory_text_id} onChange={e=>setForm({...form,regulatory_text_id:e.target.value})} size={filtreTextes?Math.min(8,Math.max(3,textes.filter(t=>(t.reference+" "+t.titre).toLowerCase().includes(filtreTextes.toLowerCase())).length+1)):1}>
         <option value="">— Non rapproché —</option>
-        {textes.map(t=> <option key={t.id} value={t.id}>{t.reference+" — "+t.titre}</option>)}
+        {textes
+          .filter(t=>!filtreTextes || (t.reference+" "+t.titre).toLowerCase().includes(filtreTextes.toLowerCase()))
+          .map(t=> <option key={t.id} value={t.id}>{t.reference+" — "+t.titre.slice(0,100)}</option>)}
       </select>
       <div style={{fontSize:11,color:"var(--muted)",marginTop:3}}>Une fois ce document effectivement collecté et identifié dans le pack, le rapprocher ici affiche sa présentation complète (articles, PDF source) au clic sur cette ligne.</div>
+      {item.cle_canonique && <div style={{fontSize:10.5,color:"var(--muted)",marginTop:4}}>Clé de rapprochement calculée pour cette entrée : <code>{item.cle_canonique}</code></div>}
     </div>
     <div style={{display:"flex",gap:8,marginTop:6}}>
       <button className="btn" onClick={save} disabled={busy}>{busy?"Enregistrement…":"Enregistrer"}</button>
@@ -3176,6 +3187,7 @@ function DocReferenceItemPage({item,canEdit,onBack,onSaved,onOpenRegulatoryText}
           <div className="kv"><span className="k">Autorité / propriétaire</span><span>{current.autorite_proprietaire||"—"}</span></div>
           <div className="kv"><span className="k">Utilisation prévue dans CIP</span><span className="wrap-cell" style={{maxWidth:260,textAlign:"right"}}>{current.utilisation_cip||"—"}</span></div>
           {current.lien_source && <div style={{marginTop:10}}><a href={current.lien_source} target="_blank" rel="noopener noreferrer" style={{fontSize:12,color:"var(--orange)",fontWeight:700}}>Voir la source / le catalogue officiel ↗</a></div>}
+          {current.cle_canonique && <div style={{fontSize:10.5,color:"var(--muted)",marginTop:10}}>Clé de rapprochement : <code>{current.cle_canonique}</code> — identique à celle du même texte dans le Pack réglementaire RDC, une fois rapproché.</div>}
         </div>
 
         <div className="card" style={{marginBottom:16}}>
@@ -3344,6 +3356,133 @@ function AddDocReferenceModal({paysConnus,paysDefaut,onClose,onCreated}){
   </Modal>;
 }
 
+// Rapprochement bibliothèque ↔ pack réglementaire (demande du 16/12/2026 :
+// « il n'est pas possible que dans la même plateforme une instruction soit
+// dispo dans un menu et pas dans un autre [...] croiser ramener les infos et
+// détail existant »). Ne lie jamais rien tout seul — seulement des
+// suggestions, confirmées ici d'un clic plutôt que recherchées une par une
+// dans ~150 textes (voir DocReferenceEditForm pour le rapprochement manuel
+// resté possible au cas par cas).
+function ReconciliationModal({onClose,onConfirmed}){
+  const [loading,setLoading] = useState(true);
+  const [err,setErr] = useState(null);
+  const [scan,setScan] = useState(null);
+  const [selectedFiables,setSelectedFiables] = useState({});
+  const [selectedAVerifier,setSelectedAVerifier] = useState({});
+  const [busy,setBusy] = useState(false);
+  const [result,setResult] = useState(null);
+
+  function load(){
+    setLoading(true); setErr(null);
+    apiFetch("/doc-reference/reconciliation-suggestions").then(s=>{
+      setScan(s);
+      const init = {};
+      s.fiables.forEach(sug=>{ init[sug.doc_reference_item_id] = sug.candidats[0].regulatory_text_id; });
+      setSelectedFiables(init);
+    }).catch(e=>setErr(e.message)).finally(()=>setLoading(false));
+  }
+  useEffect(load, []);
+
+  function toggleFiable(sug, checked){
+    setSelectedFiables(s=>{
+      const next = {...s};
+      if(checked) next[sug.doc_reference_item_id] = sug.candidats[0].regulatory_text_id;
+      else delete next[sug.doc_reference_item_id];
+      return next;
+    });
+  }
+  function toggleAVerifier(sug, candidatId, checked){
+    setSelectedAVerifier(s=>{
+      const next = {...s};
+      if(checked) next[sug.doc_reference_item_id] = candidatId;
+      else delete next[sug.doc_reference_item_id];
+      return next;
+    });
+  }
+
+  async function confirmSelected(){
+    const liens = [
+      ...Object.entries(selectedFiables).map(([docId,textId])=>({doc_reference_item_id:Number(docId), regulatory_text_id:textId})),
+      ...Object.entries(selectedAVerifier).map(([docId,textId])=>({doc_reference_item_id:Number(docId), regulatory_text_id:textId})),
+    ];
+    if(liens.length===0) return;
+    setBusy(true); setErr(null);
+    try{
+      const res = await apiFetch("/doc-reference/reconciliation-confirm", {method:"POST", body: JSON.stringify({liens})});
+      setResult(res);
+      setSelectedAVerifier({});
+      onConfirmed();
+      load();
+    }catch(e){ setErr(e.message); } finally{ setBusy(false); }
+  }
+
+  const nbSelected = Object.keys(selectedFiables).length + Object.keys(selectedAVerifier).length;
+
+  return <Modal title="Rapprocher la bibliothèque réglementaire avec le Pack réglementaire RDC" onClose={onClose}>
+    <div style={{fontSize:12.3,color:"var(--muted)",marginBottom:12}}>
+      Un même texte (ex. une instruction BCC) peut déjà être entièrement collecté et extrait dans le <b>Pack
+      réglementaire RDC</b> tout en apparaissant encore « à collecter » ici, sous une référence légèrement
+      différente — ce n'est qu'un défaut de rapprochement entre les deux menus, pas une absence réelle du
+      texte. Cet outil propose des correspondances ; rien n'est lié sans votre confirmation.
+    </div>
+    {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>{err}</div>}
+    {result && <div style={{background:"var(--green-bg)",color:"var(--green)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>
+      {result.confirmes} rapprochement(s) confirmé(s) — statut de collecte avancé automatiquement à « Reçu » quand il n'était pas déjà plus avancé.
+      {result.echecs.length>0 && " "+result.echecs.length+" échec(s) : "+result.echecs.join("; ")}
+    </div>}
+    {loading && <div className="empty">Analyse en cours…</div>}
+
+    {!loading && scan && <div>
+      <div className="grid grid-4" style={{marginBottom:14}}>
+        <KPI label="Sans lien" value={scan.total_sans_lien}/>
+        <KPI label="Rapprochements fiables" value={scan.fiables.length} subClass={scan.fiables.length>0?"good":""}/>
+        <KPI label="Pistes à vérifier" value={scan.a_verifier.length}/>
+        <KPI label="Resteront à collecter" value={scan.sans_candidat}/>
+      </div>
+
+      {scan.fiables.length>0 && <div style={{marginBottom:16}}>
+        <div style={{fontSize:13,fontWeight:700,color:"var(--navy)",marginBottom:6}}>✓ Rapprochements fiables (même type de texte, même numéro et même modification)</div>
+        <div style={{display:"flex",flexDirection:"column",gap:6,maxHeight:260,overflowY:"auto"}}>
+          {scan.fiables.map(sug=>(
+            <label key={sug.doc_reference_item_id} style={{display:"flex",alignItems:"flex-start",gap:8,background:"#F7F9FC",borderRadius:7,padding:"8px 10px",fontSize:12}}>
+              <input type="checkbox" checked={selectedFiables[sug.doc_reference_item_id]!=null} onChange={e=>toggleFiable(sug,e.target.checked)} style={{marginTop:3}}/>
+              <div>
+                <div><b>{sug.code}</b> — {sug.referentiel_document} <span style={{color:"var(--muted)"}}>({sug.reference_identifiant||"sans référence"})</span></div>
+                <div style={{color:"var(--muted)"}}>→ {sug.candidats[0].reference} — {sug.candidats[0].titre.slice(0,90)}{sug.candidats[0].titre.length>90?"…":""}</div>
+              </div>
+            </label>
+          ))}
+        </div>
+      </div>}
+
+      {scan.a_verifier.length>0 && <div style={{marginBottom:16}}>
+        <div style={{fontSize:13,fontWeight:700,color:"var(--navy)",marginBottom:6}}>⚠ Pistes à vérifier (ressemblance d'intitulé seulement — à examiner vous-même, jamais présélectionné)</div>
+        <div style={{display:"flex",flexDirection:"column",gap:6,maxHeight:260,overflowY:"auto"}}>
+          {scan.a_verifier.map(sug=>(
+            <div key={sug.doc_reference_item_id} style={{background:"#FFF7EC",border:"1px solid #F0DBA8",borderRadius:7,padding:"8px 10px",fontSize:12}}>
+              <div><b>{sug.code}</b> — {sug.referentiel_document} <span style={{color:"var(--muted)"}}>({sug.reference_identifiant||"sans référence"})</span></div>
+              {sug.candidats.map(c=>(
+                <label key={c.regulatory_text_id} style={{display:"flex",alignItems:"center",gap:6,marginTop:4}}>
+                  <input type="checkbox" checked={selectedAVerifier[sug.doc_reference_item_id]===c.regulatory_text_id}
+                    onChange={e=>toggleAVerifier(sug,c.regulatory_text_id,e.target.checked)}/>
+                  <span style={{color:"var(--muted)"}}>{c.reference} — {c.titre.slice(0,90)}{c.titre.length>90?"…":""} <i>(confiance {Math.round(c.confiance*100)}%)</i></span>
+                </label>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>}
+
+      {scan.fiables.length===0 && scan.a_verifier.length===0 && <div className="empty">Aucune suggestion supplémentaire — tout ce qui pouvait être rapproché automatiquement l'a déjà été.</div>}
+
+      <div style={{display:"flex",gap:8,marginTop:6}}>
+        <button className="btn" onClick={confirmSelected} disabled={busy||nbSelected===0}>{busy?"Confirmation…":"Confirmer "+nbSelected+" rapprochement(s)"}</button>
+        <button className="btn-outline" onClick={onClose}>Fermer</button>
+      </div>
+    </div>}
+  </Modal>;
+}
+
 function BibliothequeReglementaireTab(){
   const user = React.useContext(UserContext);
   const canEdit = canEditDocReference(user);
@@ -3378,6 +3517,7 @@ function BibliothequeReglementaireTab(){
     }).catch(e=>alert("Chargement du pack réglementaire impossible : "+e.message));
   }
   const [showAdd,setShowAdd] = useState(false);
+  const [showReconciliation,setShowReconciliation] = useState(false);
   const [colFilters,setColFilters] = useState({code:"",document:"",portee:"",priorite:"",statut:"",responsable:""});
   function setColFilter(key,value){ setColFilters(f=>({...f,[key]:value})); }
   const {sortKey,sortDir,toggleSort} = useSort();
@@ -3497,6 +3637,7 @@ function BibliothequeReglementaireTab(){
 
       <Toolbar>
         {canEdit && <button className="btn" onClick={()=>setShowAdd(true)}>+ Ajouter un document</button>}
+        {canEdit && <button className="btn-outline" onClick={()=>setShowReconciliation(true)}>🔗 Rapprocher avec le Pack réglementaire</button>}
         <button className="btn-outline" onClick={load}>Rafraîchir</button>
         {anyColFilter && <button className="btn-outline" onClick={()=>setColFilters({code:"",document:"",portee:"",priorite:"",statut:"",responsable:""})}>Effacer les filtres</button>}
       </Toolbar>
@@ -3584,6 +3725,7 @@ function BibliothequeReglementaireTab(){
     })()}
 
     {showAdd && <AddDocReferenceModal paysConnus={pays} paysDefaut={selectedPays} onClose={()=>setShowAdd(false)} onCreated={handleCreated}/>}
+    {showReconciliation && <ReconciliationModal onClose={()=>setShowReconciliation(false)} onConfirmed={()=>{ load(); }}/>}
   </div>;
 }
 

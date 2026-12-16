@@ -116,6 +116,7 @@ class RegulatoryTextOut(BaseModel):
         default=False,
         description="True si le PDF source original est joint (voir /regulatory-pack/{id}/attachment)",
     )
+    cle_canonique: Optional[str] = None
 
 
 class RegulatoryTextAttachmentOut(BaseModel):
@@ -260,8 +261,53 @@ class DocReferenceItemOut(BaseModel):
     texte_integral: Optional[str] = None
     texte_integral_disponible: bool = False
     source_extraction_attachment_id: Optional[int] = None
+    cle_canonique: Optional[str] = None
     created_at: datetime
     updated_at: datetime
+
+
+class ReconciliationCandidateOut(BaseModel):
+    """Un texte du Pack réglementaire RDC proposé comme correspondance pour
+    une entrée de la bibliothèque — jamais rapproché automatiquement, voir
+    app/reconciliation.py."""
+
+    regulatory_text_id: int
+    reference: str
+    titre: str
+    methode: str  # "cle_canonique" | "titre_proche"
+    confiance: float
+
+
+class ReconciliationSuggestionOut(BaseModel):
+    doc_reference_item_id: int
+    code: str
+    perimetre: str
+    reference_identifiant: Optional[str]
+    referentiel_document: str
+    statut_collecte: str
+    candidats: List[ReconciliationCandidateOut]
+
+
+class ReconciliationScanOut(BaseModel):
+    total_sans_lien: int
+    fiables: List[ReconciliationSuggestionOut]
+    a_verifier: List[ReconciliationSuggestionOut]
+    sans_candidat: int
+
+
+class ReconciliationConfirmItem(BaseModel):
+    doc_reference_item_id: int
+    regulatory_text_id: int
+
+
+class ReconciliationConfirmIn(BaseModel):
+    liens: List[ReconciliationConfirmItem]
+
+
+class ReconciliationConfirmOut(BaseModel):
+    confirmes: int
+    echecs: List[str]
+    items: List[DocReferenceItemOut]
 
 
 class DocReferenceArticleOut(BaseModel):
@@ -475,6 +521,7 @@ class RegulatoryWatchItemOut(BaseModel):
     texte_integral_disponible: bool = False
     resume_auto: Optional[str] = None
     source_extraction_attachment_id: Optional[int] = None
+    cle_canonique: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 
