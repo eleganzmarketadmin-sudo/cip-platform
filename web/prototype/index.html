@@ -1824,9 +1824,23 @@ function NewRegulatoryReportModal({onClose,onCreated}){
   </Modal>;
 }
 
-function Reglementaire(){
-  const [tab,setTab] = useState("registre");
-  const [openTextId,setOpenTextId] = useState(null);
+function Reglementaire({initialOpenTextId,onInitialOpenTextConsumed}){
+  // Un identifiant de texte peut être transmis dès le montage (ex: clic sur
+  // une instruction déjà rapprochée depuis « 05 — Documentation
+  // réglementaire », demande du 16/12/2026 : « cliquer sur une instruction
+  // [...] doit donner la même présentation que dans Pack réglementaire RDC »)
+  // — ce composant est entièrement remonté à chaque retour sur cet onglet
+  // (voir App(), `pages` est recréé à chaque rendu), donc lire la prop une
+  // seule fois à l'initialisation des états suffit, pas besoin d'effet.
+  const [tab,setTab] = useState(initialOpenTextId ? "pack" : "registre");
+  const [openTextId,setOpenTextId] = useState(initialOpenTextId || null);
+
+  useEffect(()=>{
+    // Prévient le parent (App) que la navigation a été consommée, pour qu'un
+    // futur retour « normal » sur cet onglet (depuis la barre latérale) ne
+    // rouvre pas le même texte indéfiniment.
+    if(initialOpenTextId && onInitialOpenTextConsumed) onInitialOpenTextConsumed();
+  }, []);
 
   function viewSource(textId){
     setOpenTextId(textId);
@@ -2058,14 +2072,22 @@ function DocReferenceEditForm({item,onSave,onCancel}){
     date_validation: item.date_validation||"",
     emplacement_observations: item.emplacement_observations||"",
     portee: item.portee||"interne",
+    regulatory_text_id: item.regulatory_text_id!=null ? String(item.regulatory_text_id) : "",
   });
   const [busy,setBusy] = useState(false);
   const [err,setErr] = useState(null);
+  const [textes,setTextes] = useState([]);
+
+  // Chargé seulement pour permettre le rapprochement manuel avec le Pack
+  // réglementaire RDC une fois le document effectivement collecté (demande du
+  // 16/12/2026) — jamais déduit automatiquement (honnêteté réglementaire).
+  useEffect(()=>{ apiFetch("/regulatory-pack").then(setTextes).catch(()=>{}); }, []);
 
   async function save(){
     setBusy(true); setErr(null);
     try{
-      const updated = await apiFetch("/doc-reference/"+item.id, {method:"PATCH", body: JSON.stringify(form)});
+      const payload = {...form, regulatory_text_id: form.regulatory_text_id ? Number(form.regulatory_text_id) : null};
+      const updated = await apiFetch("/doc-reference/"+item.id, {method:"PATCH", body: JSON.stringify(payload)});
       onSave(updated);
     }catch(e){ setErr(e.message); } finally{ setBusy(false); }
   }
@@ -2086,6 +2108,13 @@ function DocReferenceEditForm({item,onSave,onCancel}){
         <option value="international">Norme internationale</option>
         <option value="interne">Interne (banque)</option>
       </select>
+    </div>
+    <div className="field"><label>Texte correspondant dans le Pack réglementaire RDC</label>
+      <select value={form.regulatory_text_id} onChange={e=>setForm({...form,regulatory_text_id:e.target.value})}>
+        <option value="">— Non rapproché —</option>
+        {textes.map(t=> <option key={t.id} value={t.id}>{t.reference+" — "+t.titre}</option>)}
+      </select>
+      <div style={{fontSize:11,color:"var(--muted)",marginTop:3}}>Une fois ce document effectivement collecté et identifié dans le pack, le rapprocher ici affiche sa présentation complète (articles, PDF source) au clic sur cette ligne.</div>
     </div>
     <div style={{display:"flex",gap:8,marginTop:6}}>
       <button className="btn" onClick={save} disabled={busy}>{busy?"Enregistrement…":"Enregistrer"}</button>
@@ -2266,7 +2295,7 @@ const DOCREF_PERIMETRE_TO_DIRECTION = {
   "Pilotage transversal": "Administration",
 };
 
-function DocReferenceDetailModal({item,canEdit,onClose,onSaved}){
+function DocReferenceDetailModal({item,canEdit,onClose,onSaved,onOpenRegulatoryText}){
   const [editing,setEditing] = useState(false);
   const [showObligation,setShowObligation] = useState(false);
   return <Modal title={item.code+" — "+item.referentiel_document} onClose={onClose}>
@@ -2276,6 +2305,11 @@ function DocReferenceDetailModal({item,canEdit,onClose,onSaved}){
       <StatutCollecteBadge statut={item.statut_collecte}/>
       {item.modifie_manuellement && <span className="badge b-navy">Corrigé manuellement</span>}
     </div>
+    {item.regulatory_text_id!=null && onOpenRegulatoryText && <button
+      className="btn-outline"
+      style={{width:"100%",marginBottom:12}}
+      onClick={()=>{ onClose(); onOpenRegulatoryText(item.regulatory_text_id); }}
+    >📖 Voir la présentation complète (Pack réglementaire RDC) ↗</button>}
     <div className="kv"><span className="k">Périmètre</span><span>{item.perimetre}</span></div>
     <div className="kv"><span className="k">Domaine / cellule</span><span>{item.domaine_cellule}</span></div>
     <div className="kv"><span className="k">Nature</span><span>{item.nature}</span></div>
@@ -2399,7 +2433,7 @@ function AddDocReferenceModal({paysConnus,paysDefaut,onClose,onCreated}){
   </Modal>;
 }
 
-function BibliothequeReglementaireTab(){
+function BibliothequeReglementaireTab({onOpenRegulatoryText}){
   const user = React.useContext(UserContext);
   const canEdit = canEditDocReference(user);
   const [pays,setPays] = useState([]);
@@ -2509,12 +2543,13 @@ function BibliothequeReglementaireTab(){
       <div className="card">
         <table className="table-fixed">
           <colgroup>
-            <col style={{width:"10%"}}/>
-            <col style={{width:"34%"}}/>
-            <col style={{width:"16%"}}/>
-            <col style={{width:"14%"}}/>
-            <col style={{width:"16%"}}/>
-            <col style={{width:"10%"}}/>
+            <col style={{width:"9%"}}/>
+            <col style={{width:"31%"}}/>
+            <col style={{width:"15%"}}/>
+            <col style={{width:"13%"}}/>
+            <col style={{width:"15%"}}/>
+            <col style={{width:"13%"}}/>
+            <col style={{width:"4%"}}/>
           </colgroup>
           <thead>
             <tr>
@@ -2524,6 +2559,7 @@ function BibliothequeReglementaireTab(){
               <ThSort label="Priorité" col="priorite" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
               <ThSort label="Statut de collecte" col="statut" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
               <ThSort label="Responsable" col="responsable" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+              <th></th>
             </tr>
             <tr>
               <th><input type="text" value={colFilters.code} onChange={e=>setColFilter("code",e.target.value)} placeholder="Filtrer…" style={{width:"100%",fontSize:12,padding:"4px 6px"}}/></th>
@@ -2551,36 +2587,47 @@ function BibliothequeReglementaireTab(){
                 </select>
               </th>
               <th><input type="text" value={colFilters.responsable} onChange={e=>setColFilter("responsable",e.target.value)} placeholder="Filtrer…" style={{width:"100%",fontSize:12,padding:"4px 6px"}}/></th>
+              <th></th>
             </tr>
           </thead>
           <tbody>
-            {sorted.map(i=>(
-              <tr key={i.id} style={{cursor:"pointer"}} onClick={()=>setSel(i)}>
+            {sorted.map(i=>{
+              const linked = i.regulatory_text_id!=null;
+              return <tr key={i.id} style={{cursor:"pointer"}} onClick={()=>linked ? onOpenRegulatoryText(i.regulatory_text_id) : setSel(i)}>
                 <td style={{fontWeight:700,whiteSpace:"nowrap"}}>{i.code}</td>
                 <td>
                   <ClampedText text={i.referentiel_document} maxWidth={320}/>
                   {i.reference_identifiant && <div style={{fontSize:11.3,color:"var(--muted)"}}>{i.reference_identifiant}</div>}
+                  {linked && <div style={{fontSize:11,color:"var(--orange)",fontWeight:700,marginTop:2}}>📖 Texte collecté — voir la présentation complète</div>}
                 </td>
                 <td><PorteeBadge portee={i.portee}/></td>
                 <td><PrioriteBadge priorite={i.priorite}/></td>
                 <td><StatutCollecteBadge statut={i.statut_collecte}/></td>
                 <td><ClampedText text={i.responsable_designe} maxWidth={140}/></td>
-              </tr>
-            ))}
-            {sorted.length===0 && <tr><td colSpan="6" className="empty">Aucune entrée ne correspond aux filtres.</td></tr>}
+                <td style={{textAlign:"center"}}>
+                  <button
+                    className="link-btn"
+                    title="Voir la fiche de suivi de collecte"
+                    style={{background:"none",border:"none",cursor:"pointer",fontSize:14,padding:4}}
+                    onClick={e=>{ e.stopPropagation(); setSel(i); }}
+                  >✎</button>
+                </td>
+              </tr>;
+            })}
+            {sorted.length===0 && <tr><td colSpan="7" className="empty">Aucune entrée ne correspond aux filtres.</td></tr>}
           </tbody>
         </table>
       </div>
     </div>}
 
-    {sel && <DocReferenceDetailModal item={sel} canEdit={canEdit} onClose={()=>setSel(null)} onSaved={handleSaved}/>}
+    {sel && <DocReferenceDetailModal item={sel} canEdit={canEdit} onClose={()=>setSel(null)} onSaved={handleSaved} onOpenRegulatoryText={onOpenRegulatoryText}/>}
     {showAdd && <AddDocReferenceModal paysConnus={pays} paysDefaut={selectedPays} onClose={()=>setShowAdd(false)} onCreated={handleCreated}/>}
   </div>;
 }
 
 /* ============================= PAGE : DOCUMENTATION ============================= */
 
-function Documentation(){
+function Documentation({onOpenRegulatoryText}){
   const [tab,setTab] = useState("biblio");
   // Fusion du 15/12/2026 : les anciens onglets « Bibliothèque réglementaire »
   // (statique, données de démonstration) et « Référentiel documentaire par
@@ -2592,7 +2639,7 @@ function Documentation(){
     <h1 className="page-title">05 — Documentation réglementaire</h1>
     <p className="page-desc">Mémoire réglementaire et institutionnelle de la banque : lois, instructions, politiques, procédures et correspondances.</p>
     <Tabs tabs={tabs} active={tab} onChange={setTab}/>
-    {tab==="biblio" && <BibliothequeReglementaireTab/>}
+    {tab==="biblio" && <BibliothequeReglementaireTab onOpenRegulatoryText={onOpenRegulatoryText}/>}
     {tab==="ocr" && <div>
       <StatusBanner level="planned"/>
       <div className="card">
@@ -2964,9 +3011,21 @@ function initials(name){
 
 function App({user,onLogout}){
   const [active,setActive] = useState("pilotage");
+  // Navigation croisée entre sections (demande du 16/12/2026 : cliquer sur une
+  // instruction déjà rapprochée dans « 05 — Documentation réglementaire » doit
+  // ouvrir sa présentation complète dans l'onglet « Pack réglementaire RDC »
+  // de « 03 — Conformité réglementaire », pas juste changer d'onglet au sein
+  // d'une même page comme le fait déjà onViewSource en interne à Reglementaire.
+  const [pendingRegText,setPendingRegText] = useState(null);
+  function openRegulatoryText(textId){
+    setPendingRegText(textId);
+    setActive("reglementaire");
+  }
   const pages = {
-    pilotage:<Pilotage/>, lbcftp:<LbcFtp/>, reglementaire:<Reglementaire/>, kyc:<Kyc/>,
-    doc:<Documentation/>, copilot:<Copilot/>, controles:<Controles/>, academy:<Academy/>,
+    pilotage:<Pilotage/>, lbcftp:<LbcFtp/>,
+    reglementaire:<Reglementaire initialOpenTextId={pendingRegText} onInitialOpenTextConsumed={()=>setPendingRegText(null)}/>,
+    kyc:<Kyc/>,
+    doc:<Documentation onOpenRegulatoryText={openRegulatoryText}/>, copilot:<Copilot/>, controles:<Controles/>, academy:<Academy/>,
     rapports:<Rapports/>, espace:<MonEspace/>, admin:<Administration/>,
   };
   const currentLabel = MENUS.find(m=>m.id===active).label;

@@ -253,6 +253,7 @@ class DocReferenceItemOut(BaseModel):
     responsable_designe: Optional[str]
     date_validation: Optional[str]
     emplacement_observations: Optional[str]
+    regulatory_text_id: Optional[int] = None
     modifie_manuellement: bool
     created_at: datetime
     updated_at: datetime
@@ -310,6 +311,10 @@ class DocReferenceItemUpdate(BaseModel):
     date_validation: Optional[str] = None
     emplacement_observations: Optional[str] = None
     portee: Optional[str] = None  # correction possible si l'import initial a mal classé national/international
+    # Rapprochement explicite avec le Pack réglementaire RDC une fois le texte
+    # effectivement collecté — voir models.py:DocReferenceItem.regulatory_text_id.
+    # None (absent du payload) = inchangé ; null explicite = dé-lier.
+    regulatory_text_id: Optional[int] = None
 
 
 class DocReferenceSyntheseLigne(BaseModel):

@@ -20,7 +20,7 @@ from sqlmodel import Session, select
 from ..database import get_session
 from ..deps import EXPORT_ROLES, get_current_user, require_role
 from ..export_utils import build_pdf_table, build_xlsx_table
-from ..models import DocReferenceAttachment, DocReferenceItem, User
+from ..models import DocReferenceAttachment, DocReferenceItem, RegulatoryText, User
 from ..schemas import (
     DocReferenceAttachmentOut,
     DocReferenceItemCreate,
@@ -239,6 +239,8 @@ def update_item(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"Statut de collecte invalide — valeurs possibles : {', '.join(VALID_STATUTS)}",
         )
+    if data.get("regulatory_text_id") is not None and not session.get(RegulatoryText, data["regulatory_text_id"]):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Texte du pack réglementaire introuvable")
     for field, value in data.items():
         setattr(item, field, value)
     item.modifie_manuellement = True

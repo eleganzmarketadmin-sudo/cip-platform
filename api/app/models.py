@@ -323,6 +323,20 @@ class DocReferenceItem(SQLModel, table=True):
     responsable_designe: Optional[str] = Field(default=None)
     date_validation: Optional[str] = Field(default=None)
     emplacement_observations: Optional[str] = Field(default=None)
+    regulatory_text_id: Optional[int] = Field(
+        default=None,
+        foreign_key="regulatorytext.id",
+        description=(
+            "Texte correspondant déjà collecté dans le Pack réglementaire RDC "
+            "(demande du 16/12/2026 : « cliquer sur une instruction [...] doit "
+            "donner la même présentation que dans Pack réglementaire RDC »). "
+            "Lien EXPLICITE uniquement, jamais déduit automatiquement d'après "
+            "`reference_identifiant` ou `referentiel_document` (honnêteté "
+            "réglementaire, rubrique 53) : une entrée de la bibliothèque sans "
+            "ce lien n'a simplement pas encore été rapprochée d'un texte "
+            "effectivement collecté, même si son statut semble l'indiquer."
+        ),
+    )
 
     modifie_manuellement: bool = Field(
         default=False,
