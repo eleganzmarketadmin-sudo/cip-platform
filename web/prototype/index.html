@@ -1638,6 +1638,7 @@ function RegulatoryReportsTab({onViewSource}){
   const [departements,setDepartements] = useState([]);
   const [departement,setDepartement] = useState("");
   const [statut,setStatut] = useState("");
+  const [frequence,setFrequence] = useState("");
   const [q,setQ] = useState("");
   const [sel,setSel] = useState(null);
   const [showAdd,setShowAdd] = useState(false);
@@ -1651,10 +1652,15 @@ function RegulatoryReportsTab({onViewSource}){
   }
   useEffect(load, []);
   useEffect(()=>{ apiFetch("/regulatory-reports/departements").then(setDepartements).catch(()=>{}); }, []);
+  // Pas d'endpoint dédié (frequence est un champ libre, voir models.py) : les
+  // valeurs du filtre sont simplement celles déjà présentes dans les rapports
+  // chargés, comme pour le filtre de colonne "Fréquence" du tableau.
+  const frequences = useMemo(()=>Array.from(new Set(reports.map(r=>r.frequence).filter(Boolean))).sort(), [reports]);
 
   const filtered = reports.filter(r=>{
     if(departement && r.departement!==departement) return false;
     if(statut && r.statut!==statut) return false;
+    if(frequence && r.frequence!==frequence) return false;
     if(q){
       const needle = q.toLowerCase();
       const hay = (r.nom_rapport+" "+r.organisme_regulateur+" "+(r.responsable_nom||"")+" "+(r.email_responsable||"")).toLowerCase();
@@ -1701,6 +1707,10 @@ function RegulatoryReportsTab({onViewSource}){
       <select value={statut} onChange={e=>setStatut(e.target.value)}>
         <option value="">Tous les statuts</option>
         {Object.entries(REGULATORY_REPORT_STATUT_LABELS).map(([k,v])=> <option key={k} value={k}>{v}</option>)}
+      </select>
+      <select value={frequence} onChange={e=>setFrequence(e.target.value)}>
+        <option value="">Toutes les fréquences</option>
+        {frequences.map(f=> <option key={f} value={f}>{f}</option>)}
       </select>
       {canEdit && <button className="btn" onClick={()=>setShowAdd(true)}>+ Nouveau rapport</button>}
       <button className="btn-outline" onClick={load}>Rafraîchir</button>
