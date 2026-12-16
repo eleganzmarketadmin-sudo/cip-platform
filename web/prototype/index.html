@@ -2664,7 +2664,7 @@ function ExportButtons({basePath, baseFilename, params}){
   </>;
 }
 
-function AttachmentsSection({itemId,canEdit}){
+function AttachmentsSection({itemId,canEdit,onChanged}){
   const [attachments,setAttachments] = useState([]);
   const [loading,setLoading] = useState(true);
   const [err,setErr] = useState(null);
@@ -2691,6 +2691,7 @@ function AttachmentsSection({itemId,canEdit}){
       await apiFetch("/doc-reference/"+itemId+"/attachments", {method:"POST", body: fd});
       setAdding(false); setLibelle(""); setUrl(""); setFile(null); setMode("fichier");
       load();
+      if(onChanged) onChanged();
     }catch(e){ setErr(e.message); } finally{ setBusy(false); }
   }
 
@@ -2699,6 +2700,7 @@ function AttachmentsSection({itemId,canEdit}){
     try{
       await apiFetch("/doc-reference/attachments/"+att.id, {method:"DELETE"});
       load();
+      if(onChanged) onChanged();
     }catch(e){ setErr(e.message); }
   }
 
@@ -2760,6 +2762,68 @@ const DOCREF_PERIMETRE_TO_DIRECTION = {
   "Pilotage transversal": "Administration",
 };
 
+// Fiche d'un article/section extrait automatiquement d'un PDF joint à une
+// entrée de la bibliothèque réglementaire — même présentation que ArticleCard
+// (pack réglementaire), sans les champs propres au pack (statut de
+// conformité, entité/direction responsable) qui n'existent pas sur
+// DocReferenceArticle.
+function DocRefArticleCard({article,canEdit,onEdit}){
+  const [expanded,setExpanded] = useState(false);
+  const long = (article.contenu||"").length > 220;
+  return <div className="article-card">
+    <div className="article-head">
+      <div>
+        <span className="article-num">Art. {article.numero}</span>
+        {article.titre_section && <div className="article-title">{article.titre_section}</div>}
+      </div>
+      <div className="article-badges">
+        {article.sanction_detectee ? <span className="badge b-red">Sanction</span> : null}
+        {article.modifie_manuellement && <span className="badge b-navy">Corrigé manuellement</span>}
+        {canEdit && <button className="btn-outline" style={{padding:"4px 8px",fontSize:11}} onClick={()=>onEdit(article)}>Corriger</button>}
+      </div>
+    </div>
+    <div className="article-content">
+      {expanded || !long ? article.contenu : article.contenu.slice(0,220)+"…"}
+    </div>
+    {long && <span className="article-more" onClick={()=>setExpanded(!expanded)}>{expanded ? "Réduire ▲" : "Lire la suite ▼"}</span>}
+    {article.montant_sanction && <div style={{fontSize:11.5,color:"var(--red)",marginTop:4}}>Montant mentionné : {article.montant_sanction}</div>}
+  </div>;
+}
+
+function DocRefArticleEditForm({article,onSave,onCancel}){
+  const [form,setForm] = useState({
+    titre_section: article.titre_section||"",
+    contenu: article.contenu||"",
+    sanction_detectee: article.sanction_detectee,
+    montant_sanction: article.montant_sanction||"",
+  });
+  const [busy,setBusy] = useState(false);
+  const [err,setErr] = useState(null);
+
+  async function save(){
+    setBusy(true); setErr(null);
+    try{
+      const updated = await apiFetch("/doc-reference-articles/"+article.id, {method:"PATCH", body: JSON.stringify(form)});
+      onSave(updated);
+    }catch(e){ setErr(e.message); }finally{ setBusy(false); }
+  }
+
+  return <div>
+    {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>{err}</div>}
+    <div className="field"><label>Titre / section</label><input type="text" value={form.titre_section} onChange={e=>setForm({...form,titre_section:e.target.value})}/></div>
+    <div className="field"><label>Contenu</label><textarea rows={6} value={form.contenu} onChange={e=>setForm({...form,contenu:e.target.value})}/></div>
+    <div className="field" style={{flexDirection:"row",alignItems:"center",gap:8}}>
+      <input type="checkbox" checked={form.sanction_detectee} onChange={e=>setForm({...form,sanction_detectee:e.target.checked})}/>
+      <label style={{margin:0}}>Sanction/amende détectée dans le texte</label>
+    </div>
+    {form.sanction_detectee && <div className="field"><label>Montant de la sanction (si chiffré)</label><input type="text" value={form.montant_sanction} onChange={e=>setForm({...form,montant_sanction:e.target.value})}/></div>}
+    <div style={{display:"flex",gap:8,marginTop:6}}>
+      <button className="btn" onClick={save} disabled={busy}>{busy?"Enregistrement…":"Enregistrer"}</button>
+      <button className="btn-outline" onClick={onCancel}>Annuler</button>
+    </div>
+  </div>;
+}
+
 // Présentation plein écran (« comme un site »), à la place d'un modal — même
 // habillage (.doc-page/.doc-hero/.doc-grid) que RegulatoryTextPage, pour que
 // cliquer sur une instruction dans « 05 — Documentation réglementaire » donne
@@ -2769,10 +2833,68 @@ const DOCREF_PERIMETRE_TO_DIRECTION = {
 // l'appelant (BibliothequeReglementaireTab) — cette page-ci sert au suivi de
 // collecte lui-même, et à proposer un accès direct à cette présentation
 // complète quand elle existe.
+//
+// Contenu extrait (demande du 16/12/2026 : « ajouter la possibilité de voir
+// le contenu et/ou articles extraits comme dans Pack réglementaire RDC ») :
+// dès qu'un PDF est joint via AttachmentsSection, l'API (voir
+// doc_reference.py:_extract_doc_reference_content) lance automatiquement le
+// même pipeline d'extraction que le pack réglementaire et renseigne
+// nb_articles/qualite_extraction/texte_integral sur l'entrée — cette page
+// affiche le résultat ci-dessous, avec la même présentation (articles
+// corrigeables un par un, ou texte intégral si aucune structure détectée).
 function DocReferenceItemPage({item,canEdit,onBack,onSaved,onOpenRegulatoryText}){
   const [current,setCurrent] = useState(item);
   const [editing,setEditing] = useState(false);
   const [showObligation,setShowObligation] = useState(false);
+  const [articles,setArticles] = useState([]);
+  const [loadingArticles,setLoadingArticles] = useState(true);
+  const [editingArticle,setEditingArticle] = useState(null);
+  const [pdfPreview,setPdfPreview] = useState(null);
+  const pdfPreviewUrlRef = useRef(null);
+
+  useEffect(()=>{
+    return ()=>{ if(pdfPreviewUrlRef.current) window.URL.revokeObjectURL(pdfPreviewUrlRef.current); };
+  },[]);
+
+  function loadArticles(itemId){
+    setLoadingArticles(true);
+    apiFetch("/doc-reference-articles?doc_reference_item_id="+itemId)
+      .then(setArticles).catch(()=>{}).finally(()=>setLoadingArticles(false));
+  }
+  useEffect(()=>{ loadArticles(current.id); }, [current.id]);
+
+  async function openPdfPreview(){
+    setPdfPreview({loading:true});
+    try{
+      const url = await viewApiFileBlob("/doc-reference/attachments/"+current.source_extraction_attachment_id+"/download");
+      pdfPreviewUrlRef.current = url;
+      setPdfPreview({url});
+    }catch(e){
+      setPdfPreview(null);
+      alert("Aperçu du PDF impossible : "+e.message);
+    }
+  }
+  function closePdfPreview(){
+    if(pdfPreviewUrlRef.current){ window.URL.revokeObjectURL(pdfPreviewUrlRef.current); pdfPreviewUrlRef.current = null; }
+    setPdfPreview(null);
+  }
+
+  // Un PDF vient d'être joint (ou retiré) via AttachmentsSection : l'API a pu
+  // lancer une extraction en arrière-plan (nb_articles, qualite_extraction...
+  // sur l'entrée elle-même) — on recharge l'entrée et ses articles pour
+  // refléter le nouveau contenu, sans recharger toute la liste du référentiel.
+  function handleAttachmentsChanged(){
+    apiFetch("/doc-reference/"+current.id).then(updated=>{
+      setCurrent(updated);
+      onSaved(updated);
+      loadArticles(updated.id);
+    }).catch(()=>{});
+  }
+
+  function handleArticleSaved(updated){
+    setArticles(articles.map(a=>a.id===updated.id?updated:a));
+    setEditingArticle(null);
+  }
 
   function handleSaved(updated){
     setCurrent(updated);
@@ -2814,7 +2936,41 @@ function DocReferenceItemPage({item,canEdit,onBack,onSaved,onOpenRegulatoryText}
           {current.lien_source && <div style={{marginTop:10}}><a href={current.lien_source} target="_blank" rel="noopener noreferrer" style={{fontSize:12,color:"var(--orange)",fontWeight:700}}>Voir la source / le catalogue officiel ↗</a></div>}
         </div>
 
-        <AttachmentsSection itemId={current.id} canEdit={canEdit}/>
+        <div className="card" style={{marginBottom:16}}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8,flexWrap:"wrap",gap:8}}>
+            <div className="section-title" style={{margin:0}}>Contenu réglementaire extrait</div>
+            {current.qualite_extraction!=="non_extrait" && <QualiteBadge q={current.qualite_extraction}/>}
+          </div>
+
+          {current.qualite_extraction==="non_extrait" && <div className="empty" style={{fontSize:12.5}}>Aucun PDF n'a encore été joint pour extraction automatique du contenu. Joignez un fichier PDF ci-dessous (« Pièces jointes ») pour que la plateforme en extraie automatiquement les articles/sections — même pipeline que pour le Pack réglementaire RDC.</div>}
+
+          {current.qualite_extraction==="echec_extraction" && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7}}>⚠ L'extraction automatique du PDF joint a échoué (fichier scanné de mauvaise qualité, image illisible, ou document protégé). Consultez le PDF joint directement ci-dessous.</div>}
+
+          {(current.qualite_extraction==="ok" || current.qualite_extraction==="ocr_faible") && <div>
+            {current.qualite_extraction==="ocr_faible" && <div style={{background:"var(--amber-bg)",color:"#8A6400",fontSize:12.3,padding:"7px 9px",borderRadius:7,marginBottom:10}}>⚠ Qualité d'extraction faible (reconnaissance OCR imparfaite) — vérifiez le contenu ci-dessous par rapport au PDF source.</div>}
+
+            {loadingArticles && <div className="empty">Chargement…</div>}
+
+            {!loadingArticles && articles.length>0 && <div>
+              <div style={{fontSize:12.3,fontWeight:700,color:"var(--navy)",marginBottom:8}}>Articles / sections ({articles.length})</div>
+              {articles.map(a=> <DocRefArticleCard key={a.id} article={a} canEdit={canEdit} onEdit={setEditingArticle}/>)}
+            </div>}
+
+            {!loadingArticles && articles.length===0 && current.texte_integral_disponible && <div>
+              <div style={{fontSize:12.3,fontWeight:700,color:"var(--navy)",marginBottom:8}}>Texte intégral (aucune structure en articles détectée)</div>
+              <div style={{maxHeight:420,overflowY:"auto",background:"#F7F9FC",borderRadius:7,padding:"10px 12px",fontSize:12.3,lineHeight:1.6,whiteSpace:"pre-wrap"}}>{current.texte_integral}</div>
+            </div>}
+
+            {!loadingArticles && articles.length===0 && !current.texte_integral_disponible && <div className="empty" style={{fontSize:12.5}}>Aucun article structuré ni texte exploitable n'a pu être extrait de ce PDF.</div>}
+          </div>}
+
+          {current.source_extraction_attachment_id!=null && <div style={{display:"flex",gap:8,marginTop:12,flexWrap:"wrap"}}>
+            <button className="btn-outline" disabled={pdfPreview && pdfPreview.loading} onClick={openPdfPreview}>👁 {pdfPreview && pdfPreview.loading ? "Chargement…" : "Voir le PDF source"}</button>
+            <button className="btn-outline" onClick={()=>downloadApiFile("/doc-reference/attachments/"+current.source_extraction_attachment_id+"/download", current.code+".pdf").catch(e=>alert("Téléchargement impossible : "+e.message))}>📄 Télécharger le PDF source</button>
+          </div>}
+        </div>
+
+        <AttachmentsSection itemId={current.id} canEdit={canEdit} onChanged={handleAttachmentsChanged}/>
       </div>
 
       <div className="card">
@@ -2839,6 +2995,17 @@ function DocReferenceItemPage({item,canEdit,onBack,onSaved,onOpenRegulatoryText}
         article: current.reference_identifiant || "",
         direction: DOCREF_PERIMETRE_TO_DIRECTION[current.perimetre] || "Conformité réglementaire",
       }}
+    />}
+
+    {editingArticle && <Modal title={"Article "+editingArticle.numero} onClose={()=>setEditingArticle(null)}>
+      <DocRefArticleEditForm article={editingArticle} onSave={handleArticleSaved} onCancel={()=>setEditingArticle(null)}/>
+    </Modal>}
+
+    {pdfPreview && pdfPreview.url && <PdfViewerModal
+      title={current.code}
+      url={pdfPreview.url}
+      onClose={closePdfPreview}
+      onDownload={()=>downloadApiFile("/doc-reference/attachments/"+current.source_extraction_attachment_id+"/download", current.code+".pdf").catch(e=>alert("Téléchargement impossible : "+e.message))}
     />}
   </div>;
 }
@@ -3056,12 +3223,23 @@ function BibliothequeReglementaireTab(){
     {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>Connexion à l'API impossible : {err}</div>}
     {loading && <div className="empty">Chargement du référentiel…</div>}
 
-    {!loading && !err && synthese && <div>
+    {!loading && !err && synthese && (()=>{
+      // Les 4 indicateurs portent sur le périmètre actuellement sélectionné dans
+      // les onglets ci-dessous (ex. "Conformité réglementaire"), pas sur le total
+      // global — sinon ils ne correspondent plus au tableau affiché juste en
+      // dessous, d'où l'impression d'incohérence des chiffres.
+      const ligne = (perimetre && synthese.lignes.find(l=>l.perimetre===perimetre)) || synthese.total;
+      const pctP1 = ligne.total ? Math.round(100*ligne.p1/ligne.total) : 0;
+      return <div>
+      <div style={{fontSize:11.5,color:"var(--muted)",marginBottom:8}}>
+        Les chiffres ci-dessous portent sur le périmètre sélectionné (<b>{ligne.perimetre}</b>, {ligne.total} document(s)).
+        Tous périmètres confondus : <b>{synthese.total.total}</b> documents, dont <b>{synthese.total.valides}</b> validé(s) ({synthese.total.pct_valide}%).
+      </div>
       <div className="grid grid-4" style={{marginBottom:14}}>
-        <KPI label="Référentiels (total)" value={synthese.total.total} sub={synthese.total.restant+" restant(s) à traiter"}/>
-        <KPI label="P1 — indispensables" value={synthese.total.p1}/>
-        <KPI label="Validés" value={synthese.total.valides} sub={synthese.total.pct_valide+"% du total"}/>
-        <KPI label="Restant à collecter" value={synthese.total.restant}/>
+        <KPI label={"Référentiels — "+ligne.perimetre} value={ligne.total} sub={ligne.non_applicables+" non applicable(s)"}/>
+        <KPI label="P1 — indispensables" value={ligne.p1} sub={pctP1+"% du périmètre"}/>
+        <KPI label="Validés" value={ligne.valides} sub={ligne.pct_valide+"% du périmètre"}/>
+        <KPI label="Restant à collecter" value={ligne.restant} sub={(ligne.total?Math.round(100*ligne.restant/ligne.total):0)+"% du périmètre"}/>
       </div>
 
       <div className="card" style={{marginBottom:14,background:"#F7F9FC"}}>
@@ -3160,7 +3338,8 @@ function BibliothequeReglementaireTab(){
           </tbody>
         </table>
       </div>
-    </div>}
+    </div>;
+    })()}
 
     {showAdd && <AddDocReferenceModal paysConnus={pays} paysDefaut={selectedPays} onClose={()=>setShowAdd(false)} onCreated={handleCreated}/>}
   </div>;

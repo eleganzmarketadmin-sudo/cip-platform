@@ -14,6 +14,7 @@ from .routers import (
     bulk_import,
     users,
     doc_reference,
+    doc_reference_articles,
     regulatory_reports,
     regulatory_watch,
     bcc_relations,
@@ -50,6 +51,7 @@ app.include_router(articles.router)
 app.include_router(bulk_import.router)
 app.include_router(users.router)
 app.include_router(doc_reference.router)
+app.include_router(doc_reference_articles.router)
 app.include_router(regulatory_reports.router)
 app.include_router(regulatory_watch.router)
 app.include_router(bcc_relations.router)

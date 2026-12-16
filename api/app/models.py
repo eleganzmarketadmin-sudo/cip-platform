@@ -343,6 +343,58 @@ class DocReferenceItem(SQLModel, table=True):
         description="Passe à True dès qu'un utilisateur corrige le suivi de collecte — protège ces saisies "
         "humaines d'un ré-import ultérieur du fichier source",
     )
+
+    # --- Ajouts du 16/12/2026 : extraction automatique du contenu (demande
+    # « ajouter la possibilité de voir le contenu et/ou articles extraits
+    # comme dans Pack réglementaire RDC »). Reprend exactement le pipeline
+    # déjà utilisé pour le pack réglementaire (app/ingestion.py) : dès qu'un
+    # PDF est joint à une entrée de la bibliothèque (AttachmentsSection), il
+    # est automatiquement découpé en articles/sections (table
+    # DocReferenceArticle), ou conservé en texte intégral si aucune structure
+    # en articles n'est détectée — jamais de contenu inventé (honnêteté
+    # réglementaire, rubrique 53).
+    nb_articles: int = Field(default=0, description="Nombre d'articles/sections extraits automatiquement du PDF joint")
+    qualite_extraction: str = Field(
+        default="non_extrait",
+        description="non_extrait (aucun PDF joint pour le moment) | ok | ocr_faible | echec_extraction",
+    )
+    texte_integral: Optional[str] = Field(
+        default=None,
+        description="Texte intégral extrait du PDF joint, uniquement quand aucune structure en articles "
+        "n'a été détectée (sinon le contenu est dans DocReferenceArticle)",
+    )
+    texte_integral_disponible: bool = Field(default=False)
+    source_extraction_attachment_id: Optional[int] = Field(
+        default=None,
+        description="Pièce jointe (DocReferenceAttachment) à partir de laquelle l'extraction ci-dessus a été faite",
+    )
+
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class DocReferenceArticle(SQLModel, table=True):
+    """Découpage article par article (ou section/point) d'un PDF joint à une
+    entrée de la bibliothèque réglementaire (DocReferenceItem) — même principe
+    que RegulatoryArticle pour le pack réglementaire, extrait automatiquement
+    via le même pipeline (app/ingestion.py) dès qu'un PDF est joint
+    (demande du 16/12/2026).
+
+    Tout le monde peut lire ; seuls les rôles habilités à la bibliothèque
+    réglementaire (voir doc_reference.EDIT_ROLES) peuvent corriger le
+    contenu — chaque correction manuelle est protégée d'un ré-import ultérieur
+    (même règle que pour le pack réglementaire, voir bulk_import_logic.py)."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    doc_reference_item_id: int = Field(foreign_key="docreferenceitem.id", index=True)
+    kind: str = Field(default="article", description="article | point_numerote | texte_integral | chapitre")
+    numero: str = Field(description="Ex. '1', '79 bis', 'Point 3', 'CHAPITRE 2'")
+    titre_section: Optional[str] = Field(default=None)
+    contenu: str = Field(description="Contenu extrait — jamais inventé")
+    sanction_detectee: bool = Field(default=False, description="Détection automatique par mots-clés")
+    montant_sanction: Optional[str] = Field(default=None)
+    ordre: int = Field(default=0, description="Ordre d'affichage au sein du document")
+    modifie_manuellement: bool = Field(default=False)
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 

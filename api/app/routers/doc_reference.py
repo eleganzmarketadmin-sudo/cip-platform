@@ -10,6 +10,8 @@ validation, observations) est modifiable, et réservé aux rôles métier
 concernés : chaque "Responsable" de département peut corriger son propre
 périmètre, au même titre que les admins.
 """
+import os
+import tempfile
 from datetime import datetime
 from typing import List, Optional
 
@@ -17,10 +19,11 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, s
 from fastapi.responses import Response
 from sqlmodel import Session, select
 
+from .. import ingestion
 from ..database import get_session
 from ..deps import EXPORT_ROLES, get_current_user, require_role
 from ..export_utils import build_pdf_table, build_xlsx_table
-from ..models import DocReferenceAttachment, DocReferenceItem, RegulatoryText, User
+from ..models import DocReferenceArticle, DocReferenceAttachment, DocReferenceItem, RegulatoryText, User
 from ..schemas import (
     DocReferenceAttachmentOut,
     DocReferenceItemCreate,
@@ -222,6 +225,23 @@ def export_docref_pdf(
     )
 
 
+@router.get("/{item_id}", response_model=DocReferenceItemOut)
+def get_item(
+    item_id: int,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    """Lecture d'une seule entrée — utilisé notamment pour rafraîchir l'état
+    d'extraction (nb_articles, qualite_extraction...) après l'ajout d'un PDF,
+    sans recharger toute la liste du référentiel. Déclarée après toutes les
+    routes à chemin fixe (/pays, /synthese, /export.xlsx, /export.pdf) pour
+    ne pas les intercepter malgré le typage int du paramètre."""
+    item = session.get(DocReferenceItem, item_id)
+    if not item:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Entrée du référentiel introuvable")
+    return item
+
+
 @router.patch("/{item_id}", response_model=DocReferenceItemOut)
 def update_item(
     item_id: int,
@@ -334,7 +354,66 @@ async def add_attachment(
     session.add(attachment)
     session.commit()
     session.refresh(attachment)
+
+    # Extraction automatique du contenu (demande du 16/12/2026 : « voir le
+    # contenu et/ou articles extraits comme dans Pack réglementaire RDC »),
+    # reprenant le même pipeline que le pack réglementaire (app/ingestion.py).
+    # Uniquement pour un PDF effectivement joint — jamais pour un lien, un
+    # Word ou une image, que ce pipeline ne sait pas traiter.
+    if attachment.kind == "fichier" and (attachment.nom_fichier or "").lower().endswith(".pdf"):
+        _extract_doc_reference_content(session, item, attachment)
+
     return attachment
+
+
+def _extract_doc_reference_content(
+    session: Session, item: DocReferenceItem, attachment: DocReferenceAttachment
+) -> None:
+    """Lance le pipeline d'ingestion (app/ingestion.py) sur le PDF qui vient
+    d'être joint, et met à jour le contenu extrait de l'entrée de la
+    bibliothèque. Les articles déjà corrigés manuellement (modifie_manuellement)
+    sont préservés — jamais écrasés par un nouveau PDF joint (même règle que
+    bulk_import_logic.py pour le pack réglementaire)."""
+    with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
+        tmp.write(attachment.contenu or b"")
+        tmp_path = tmp.name
+    try:
+        result = ingestion.run_ingestion_pipeline(tmp_path, attachment.nom_fichier or "document.pdf")
+    finally:
+        os.unlink(tmp_path)
+
+    existing = session.exec(
+        select(DocReferenceArticle).where(DocReferenceArticle.doc_reference_item_id == item.id)
+    ).all()
+    preserved_numeros = {a.numero for a in existing if a.modifie_manuellement}
+    for a in existing:
+        if not a.modifie_manuellement:
+            session.delete(a)
+
+    nb_total = len(preserved_numeros)
+    for i, art in enumerate(result.articles):
+        if art.get("numero") in preserved_numeros:
+            continue
+        session.add(DocReferenceArticle(
+            doc_reference_item_id=item.id,
+            kind=art.get("kind", "article"),
+            numero=art.get("numero", "?"),
+            titre_section=art.get("titre_section"),
+            contenu=art.get("contenu", ""),
+            sanction_detectee=art.get("sanction_detectee", False),
+            montant_sanction=art.get("montant_sanction"),
+            ordre=i,
+        ))
+        nb_total += 1
+
+    item.nb_articles = nb_total
+    item.qualite_extraction = result.qualite_extraction
+    item.texte_integral = result.texte_integral or None
+    item.texte_integral_disponible = bool(result.texte_integral)
+    item.source_extraction_attachment_id = attachment.id
+    item.updated_at = datetime.utcnow()
+    session.add(item)
+    session.commit()
 
 
 @router.get("/attachments/{attachment_id}/download")

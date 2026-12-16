@@ -255,8 +255,40 @@ class DocReferenceItemOut(BaseModel):
     emplacement_observations: Optional[str]
     regulatory_text_id: Optional[int] = None
     modifie_manuellement: bool
+    nb_articles: int = 0
+    qualite_extraction: str = "non_extrait"
+    texte_integral: Optional[str] = None
+    texte_integral_disponible: bool = False
+    source_extraction_attachment_id: Optional[int] = None
     created_at: datetime
     updated_at: datetime
+
+
+class DocReferenceArticleOut(BaseModel):
+    id: int
+    doc_reference_item_id: int
+    kind: str
+    numero: str
+    titre_section: Optional[str]
+    contenu: str
+    sanction_detectee: bool
+    montant_sanction: Optional[str]
+    ordre: int
+    modifie_manuellement: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class DocReferenceArticleUpdate(BaseModel):
+    """Édition d'un article extrait automatiquement — même logique que
+    RegulatoryArticleUpdate pour le pack réglementaire : canal prévu pour
+    corriger un contenu extrait, jamais pour en inventer un."""
+
+    titre_section: Optional[str] = None
+    contenu: Optional[str] = None
+    sanction_detectee: Optional[bool] = None
+    montant_sanction: Optional[str] = None
+    ordre: Optional[int] = None
 
 
 class DocReferenceItemCreate(BaseModel):
