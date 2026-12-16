@@ -220,24 +220,12 @@ const ACTIONPLANS_SEED = [
 // le Journal d'audit sont désormais connectés aux vraies données (API) — voir
 // UsersAdminTab/AuditTab et app/routers/users.py, app/routers/audit.py.
 
-// Pack réglementaire RDC — BCC/CENAREF (rubrique 65). Compilé le 14/12/2026 à
-// partir de sources PUBLIQUES (GAFI/GABAC, presse économique spécialisée,
-// recueils de textes officiels) — voir le backend (app/seed.py) pour la liste
-// complète et les liens. verifie:false sur toutes les entrées : ceci est une
-// aide à la veille, PAS une base juridique certifiée (rubrique 53) — à faire
-// confirmer par un juriste sur source primaire avant tout usage réel.
-const REGWATCH_SEED = [
-  {date:"2027-04-09 (à venir)",source:"BCC",titre:"Interdiction des paiements en espèces en devises étrangères",impact:"Échéance à anticiper — virements, cartes et mobile money restent autorisés",lien:"https://www.capmad.com/article/rdc-la-banque-centrale-cale-au-9-avril-2027-linterdiction-des-paiements-cash-en-devises-et-met-les-banques-en-ordre-de-bataille",verifie:false},
-  {date:"2026-07-08",source:"CENAREF",titre:"Admission de la CENAREF au Groupe Egmont",impact:"Échanges facilités avec 170+ cellules de renseignement financier",lien:"https://www.capmad.com/article/la-cenaref-de-rdc-admise-au-groupe-egmont-pour-intensifier-la-lutte-contre-les-flux-financiers-illicites",verifie:false},
-  {date:"2025-12-30",source:"Assemblée Nationale",titre:"Loi n°25/61 « Loi Katuala » — réforme du cadre prudentiel bancaire",impact:"Assouplissement des exigences d'actionnariat — à répercuter en gouvernance",lien:"https://fr.allafrica.com/stories/202602050527.html",verifie:false},
-  {date:"2025-10-29",source:"BCC",titre:"Instruction n°62 — transport physique de fonds et valeurs",impact:"Vérifier le dispositif de surveillance des flux de cash",lien:"https://regalert.today/topics/disclosure/CD",verifie:false},
-  {date:"2026-09-28",source:"Assemblée Nationale",titre:"Projet de loi anti-corruption — déclaré recevable (pas encore en vigueur)",impact:"À suivre : changerait le cadre de conformité anti-corruption/KYC-PPE s'il est adopté",lien:"https://actualite.cd/2026/09/29/lassemblee-nationale-declare-recevable-le-projet-de-loi-portant-lutte-contre-la",verifie:false},
-  {date:"2021-08-09",source:"Ministère des Finances",titre:"Arrêté n°015/CAB/MIN/FINANCES/2021 — comité de coordination LBC/FTP",impact:"Seule base identifiée à ce jour pour l'autorité de coordination de l'art. 20 al. 2 de la loi n°22/068",lien:"https://fatf-gafi.org/content/dam/fatf-gafi/fsrb-fur/GABAC-2eme-RAP-RDC.pdf.coredownload.pdf",verifie:false},
-  {date:"2023-12-27",source:"Ministère des Finances",titre:"Stratégie Nationale LBC/FTP et Master Plan 2024-2026",impact:"Référentiel national à aligner avec le dispositif interne",lien:"https://www.fatf-gafi.org/content/dam/fatf-gafi/fsrb-fur/drc-fur-2024.pdf.coredownload.inline.pdf",verifie:false},
-  {date:"2023-09-05",source:"BCC",titre:"Instruction n°15 bis (Modif. n°4) — seuil USD 10 000 espèces/au porteur",impact:"Contrôler les dérogations et la déclaration CENAREF associée",lien:"https://regalert.today/document/65b4284f-58da-45f2-88dc-cd7107242306/text",verifie:false},
-  {date:"2022-12-27",source:"Assemblée Nationale",titre:"Loi n°22/068 — LBC/FTP et prolifération des armes de destruction massive",impact:"Texte-cadre actuellement en vigueur — base du registre des obligations",lien:"https://www.financialafrik.com/2023/10/04/tribune-la-nouvelle-dynamique-de-lutte-contre-la-criminalite-financiere-en-rdc/",verifie:false},
-  {date:"2021-04",source:"GAFI/GABAC",titre:"Rapport d'évaluation mutuelle RDC — RDC en liste grise depuis le 21/10/2022",impact:"Suivi des recommandations du GAFI à intégrer au plan de contrôle",lien:"https://www.fatf-gafi.org/en/countries/detail/Democratic-Republic-of-Congo.html",verifie:false},
-];
+// La veille réglementaire RDC — BCC/CENAREF (ex-REGWATCH_SEED, compilée le
+// 14/12/2026 à partir de sources PUBLIQUES) n'est plus codée en dur ici
+// depuis le 16/12/2026 : l'onglet "Veille réglementaire" de la page
+// Conformité réglementaire interroge désormais l'API (RegulatoryWatchTab,
+// voir plus bas) — voir le backend (app/seed.py) pour la liste complète et
+// les liens d'origine.
 
 // Le pack réglementaire RDC complet (démo + corpus BCC réel) n'est plus
 // codé en dur ici depuis le 14/12/2026 : l'onglet "Pack réglementaire" de
@@ -267,6 +255,13 @@ const DOCREF_EDIT_ROLES = ["admin_fonctionnel","admin_technique","responsable_re
 // qu'on peut extraire que par les responsables des départements et ou
 // directeur » — mêmes rôles côté serveur, voir api/app/deps.py EXPORT_ROLES.
 const EXPORT_ROLES = ["admin_fonctionnel","responsable_reglementaire","responsable_lbcftp","responsable_kyc"];
+// Demande du 16/12/2026 : « développer dans le détail » Veille réglementaire,
+// Relations BCC et Mises à l'index & gels — mêmes rôles que côté serveur
+// (voir EDIT_ROLES de api/app/routers/regulatory_watch.py, bcc_relations.py,
+// sanctions_index.py respectivement).
+const WATCH_EDIT_ROLES = ["admin_fonctionnel","admin_technique","responsable_reglementaire","responsable_lbcftp","responsable_kyc"];
+const BCC_EDIT_ROLES = ["admin_fonctionnel","admin_technique","responsable_reglementaire"];
+const SANCTIONS_EDIT_ROLES = ["admin_fonctionnel","admin_technique","responsable_reglementaire","responsable_lbcftp"];
 const ROLE_LABELS = {
   admin_fonctionnel: "Admin fonctionnel",
   responsable_lbcftp: "Responsable LBC/FTP",
@@ -308,6 +303,9 @@ function canEditRegulatory(user){ return !!user && EDIT_ROLES.includes(user.role
 function canManageUsers(user){ return !!user && USER_ADMIN_ROLES.includes(user.role); }
 function canEditDocReference(user){ return !!user && DOCREF_EDIT_ROLES.includes(user.role); }
 function canExportReports(user){ return !!user && EXPORT_ROLES.includes(user.role); }
+function canEditWatch(user){ return !!user && WATCH_EDIT_ROLES.includes(user.role); }
+function canEditBcc(user){ return !!user && BCC_EDIT_ROLES.includes(user.role); }
+function canEditSanctions(user){ return !!user && SANCTIONS_EDIT_ROLES.includes(user.role); }
 
 const UserContext = React.createContext(null);
 
@@ -1824,6 +1822,531 @@ function NewRegulatoryReportModal({onClose,onCreated}){
   </Modal>;
 }
 
+/* ============================= VEILLE RÉGLEMENTAIRE ============================= */
+// Demande du 16/12/2026 : « développer dans le détail » ce sous-menu —
+// jusque-là un tableau de démonstration codé en dur (REGWATCH_SEED, migré en
+// base le même jour — voir api/app/seed.py).
+
+function RegulatoryWatchEditForm({item,onSave,onCancel}){
+  const [form,setForm] = useState({
+    date: item.date, source: item.source, titre: item.titre, impact: item.impact,
+    lien: item.lien||"", verifie: item.verifie, statut_suivi: item.statut_suivi,
+    responsable_suivi: item.responsable_suivi||"", commentaire: item.commentaire||"",
+  });
+  const [busy,setBusy] = useState(false);
+  const [err,setErr] = useState(null);
+
+  async function save(){
+    setBusy(true); setErr(null);
+    try{
+      const updated = await apiFetch("/regulatory-watch/"+item.id, {method:"PATCH", body: JSON.stringify(form)});
+      onSave(updated);
+    }catch(e){ setErr(e.message); } finally{ setBusy(false); }
+  }
+
+  return <div>
+    {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>{err}</div>}
+    <div className="field"><label>Date</label><input type="text" value={form.date} onChange={e=>setForm({...form,date:e.target.value})}/></div>
+    <div className="field"><label>Source</label><input type="text" value={form.source} onChange={e=>setForm({...form,source:e.target.value})}/></div>
+    <div className="field"><label>Titre / objet</label><textarea rows={2} value={form.titre} onChange={e=>setForm({...form,titre:e.target.value})}/></div>
+    <div className="field"><label>Impact préliminaire</label><textarea rows={2} value={form.impact} onChange={e=>setForm({...form,impact:e.target.value})}/></div>
+    <div className="field"><label>Lien source</label><input type="text" value={form.lien} onChange={e=>setForm({...form,lien:e.target.value})}/></div>
+    <div className="field"><label>Statut de suivi</label>
+      <select value={form.statut_suivi} onChange={e=>setForm({...form,statut_suivi:e.target.value})}>
+        <option>À analyser</option><option>Analysé — sans impact</option><option>Suivi en cours</option><option>Intégré au registre des obligations</option>
+      </select>
+    </div>
+    <div className="field"><label>Responsable du suivi</label><input type="text" value={form.responsable_suivi} onChange={e=>setForm({...form,responsable_suivi:e.target.value})}/></div>
+    <div className="field"><label>Commentaire</label><textarea rows={2} value={form.commentaire} onChange={e=>setForm({...form,commentaire:e.target.value})}/></div>
+    <div className="field" style={{display:"flex",alignItems:"center",gap:8}}>
+      <input type="checkbox" id="watch-verifie" checked={form.verifie} onChange={e=>setForm({...form,verifie:e.target.checked})}/>
+      <label htmlFor="watch-verifie" style={{margin:0}}>Vérifié juridiquement sur source primaire</label>
+    </div>
+    <div style={{display:"flex",gap:8,marginTop:6}}>
+      <button className="btn" onClick={save} disabled={busy}>{busy?"Enregistrement…":"Enregistrer"}</button>
+      <button className="btn-outline" onClick={onCancel}>Annuler</button>
+    </div>
+  </div>;
+}
+
+function RegulatoryWatchDetailModal({item,canEdit,onClose,onSaved}){
+  const [editing,setEditing] = useState(false);
+  return <Modal title={item.source+" — "+item.date} onClose={onClose}>
+    <div style={{display:"flex",gap:8,marginBottom:10,flexWrap:"wrap"}}>
+      <Badge>{item.source}</Badge>
+      {item.verifie ? <span className="badge b-green">Vérifié juridiquement</span> : <span className="badge b-amber">Non vérifié juridiquement</span>}
+      <span className="badge b-navy">{item.statut_suivi}</span>
+    </div>
+    <p style={{fontSize:13,lineHeight:1.6,margin:"0 0 10px"}}>{item.titre}</p>
+    <div className="kv"><span className="k">Impact préliminaire</span><span className="wrap-cell" style={{maxWidth:260,textAlign:"right"}}>{item.impact}</span></div>
+    {item.lien && <div style={{margin:"8px 0"}}><a href={item.lien} target="_blank" rel="noopener noreferrer" style={{fontSize:12,color:"var(--orange)",fontWeight:700}}>Source ↗</a></div>}
+    <div className="kv"><span className="k">Responsable du suivi</span><span>{item.responsable_suivi||"—"}</span></div>
+    {item.commentaire && <div className="kv"><span className="k">Commentaire</span><span className="wrap-cell" style={{maxWidth:260,textAlign:"right"}}>{item.commentaire}</span></div>}
+    {canEdit && !editing && <button className="btn-outline" style={{marginTop:12,width:"100%"}} onClick={()=>setEditing(true)}>Corriger / mettre à jour le suivi</button>}
+    {editing && <div style={{marginTop:12}}><RegulatoryWatchEditForm item={item} onSave={(u)=>{onSaved(u);setEditing(false);}} onCancel={()=>setEditing(false)}/></div>}
+  </Modal>;
+}
+
+function NewRegulatoryWatchModal({onClose,onCreated}){
+  const [form,setForm] = useState({date:"",source:"",titre:"",impact:"",lien:"",statut_suivi:"À analyser"});
+  const [busy,setBusy] = useState(false);
+  const [err,setErr] = useState(null);
+
+  async function submit(){
+    setBusy(true); setErr(null);
+    try{
+      const created = await apiFetch("/regulatory-watch", {method:"POST", body: JSON.stringify(form)});
+      onCreated(created);
+    }catch(e){ setErr(e.message); } finally{ setBusy(false); }
+  }
+
+  return <Modal title="Nouvelle entrée de veille réglementaire" onClose={onClose}>
+    {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>{err}</div>}
+    <div className="field"><label>Date</label><input type="text" placeholder="ex. 2026-12-16 ou 2027-04-09 (à venir)" value={form.date} onChange={e=>setForm({...form,date:e.target.value})}/></div>
+    <div className="field"><label>Source</label><input type="text" placeholder="BCC, CENAREF, Assemblée Nationale, GAFI/GABAC…" value={form.source} onChange={e=>setForm({...form,source:e.target.value})}/></div>
+    <div className="field"><label>Titre / objet</label><textarea rows={2} value={form.titre} onChange={e=>setForm({...form,titre:e.target.value})}/></div>
+    <div className="field"><label>Impact préliminaire</label><textarea rows={2} value={form.impact} onChange={e=>setForm({...form,impact:e.target.value})}/></div>
+    <div className="field"><label>Lien source</label><input type="text" value={form.lien} onChange={e=>setForm({...form,lien:e.target.value})}/></div>
+    <button className="btn" onClick={submit} disabled={busy||!form.date||!form.source||!form.titre||!form.impact}>{busy?"Enregistrement…":"Ajouter à la veille"}</button>
+  </Modal>;
+}
+
+function RegulatoryWatchTab(){
+  const user = React.useContext(UserContext);
+  const canEdit = canEditWatch(user);
+  const [items,setItems] = useState([]);
+  const [loading,setLoading] = useState(true);
+  const [err,setErr] = useState(null);
+  const [q,setQ] = useState("");
+  const [statutFilter,setStatutFilter] = useState("");
+  const [sourceFilter,setSourceFilter] = useState("");
+  const [showNew,setShowNew] = useState(false);
+  const [sel,setSel] = useState(null);
+  const {sortKey,sortDir,toggleSort} = useSort("date","desc");
+  const WATCH_ACCESSORS = {date:w=>w.date, source:w=>w.source, titre:w=>w.titre, statut_suivi:w=>w.statut_suivi, verifie:w=>w.verifie?1:0};
+
+  function load(){
+    setLoading(true); setErr(null);
+    apiFetch("/regulatory-watch").then(setItems).catch(e=>setErr(e.message)).finally(()=>setLoading(false));
+  }
+  useEffect(load, []);
+
+  const sources = useMemo(()=>Array.from(new Set(items.map(w=>w.source))).sort(), [items]);
+  const filtered = items.filter(w=>{
+    if(statutFilter && w.statut_suivi!==statutFilter) return false;
+    if(sourceFilter && w.source!==sourceFilter) return false;
+    if(q && !((w.titre||"")+(w.impact||"")).toLowerCase().includes(q.toLowerCase())) return false;
+    return true;
+  });
+  const sorted = sortRows(filtered, sortKey, sortDir, (row,key)=>WATCH_ACCESSORS[key](row));
+
+  function handleCreated(w){ setItems([w,...items]); setShowNew(false); }
+  function handleSaved(w){ setItems(items.map(x=>x.id===w.id?w:x)); setSel(w); }
+
+  const nonTraites = items.filter(w=>w.statut_suivi==="À analyser").length;
+
+  return <div>
+    <div className="card" style={{marginBottom:12,background:"#FFF7EC",border:"1px solid #F0DBA8"}}>
+      <div style={{fontSize:13,color:"#8A6400"}}>⚠ Veille compilée à partir de <b>sources publiques</b> (presse économique, sites officiels quand accessibles) — non vérifiée juridiquement sur source primaire tant que le badge « Vérifié juridiquement » n'est pas activé.</div>
+    </div>
+    <div className="grid grid-4" style={{marginBottom:14}}>
+      <KPI label="Entrées de veille" value={items.length}/>
+      <KPI label="À analyser" value={nonTraites} subClass={nonTraites>0?"bad":"good"}/>
+      <KPI label="Intégrées au registre" value={items.filter(w=>w.statut_suivi==="Intégré au registre des obligations").length}/>
+      <KPI label="Vérifiées juridiquement" value={items.filter(w=>w.verifie).length} sub={"sur "+items.length}/>
+    </div>
+    <Toolbar>
+      <SearchBox value={q} onChange={setQ} placeholder="Rechercher un texte, un impact…"/>
+      <select value={sourceFilter} onChange={e=>setSourceFilter(e.target.value)}>
+        <option value="">Toutes les sources</option>
+        {sources.map(s=> <option key={s} value={s}>{s}</option>)}
+      </select>
+      <select value={statutFilter} onChange={e=>setStatutFilter(e.target.value)}>
+        <option value="">Tous les statuts de suivi</option>
+        <option>À analyser</option><option>Analysé — sans impact</option><option>Suivi en cours</option><option>Intégré au registre des obligations</option>
+      </select>
+      {canEdit && <button className="btn" onClick={()=>setShowNew(true)}>+ Nouvelle entrée</button>}
+      <button className="btn-outline" onClick={load}>Rafraîchir</button>
+    </Toolbar>
+    {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>Connexion à l'API impossible : {err}</div>}
+    <div className="card">
+      {loading && <div className="empty">Chargement de la veille réglementaire…</div>}
+      {!loading && !err && <table className="table-fixed">
+        <colgroup>
+          <col style={{width:"11%"}}/><col style={{width:"11%"}}/><col style={{width:"34%"}}/>
+          <col style={{width:"26%"}}/><col style={{width:"8%"}}/><col style={{width:"10%"}}/>
+        </colgroup>
+        <thead><tr>
+          <ThSort label="Date" col="date" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+          <ThSort label="Source" col="source" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+          <ThSort label="Objet" col="titre" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+          <th>Impact préliminaire</th>
+          <ThSort label="Vérifié" col="verifie" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+          <ThSort label="Statut" col="statut_suivi" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+        </tr></thead>
+        <tbody>
+          {sorted.map(w=>(
+            <tr key={w.id} style={{cursor:"pointer"}} onClick={()=>setSel(w)}>
+              <td style={{whiteSpace:"nowrap"}}>{w.date}</td>
+              <td><Badge>{w.source}</Badge></td>
+              <td><ClampedText text={w.titre} maxWidth={320}/></td>
+              <td><ClampedText text={w.impact} maxWidth={260} style={{color:"var(--muted)"}}/></td>
+              <td>{w.verifie ? <span className="badge b-green">Oui</span> : <span className="badge b-amber">Non</span>}</td>
+              <td><span className="badge b-navy" style={{fontSize:11}}>{w.statut_suivi}</span></td>
+            </tr>
+          ))}
+          {sorted.length===0 && <tr><td colSpan="6" className="empty">Aucune entrée ne correspond aux filtres.</td></tr>}
+        </tbody>
+      </table>}
+    </div>
+    {sel && <RegulatoryWatchDetailModal item={sel} canEdit={canEdit} onClose={()=>setSel(null)} onSaved={handleSaved}/>}
+    {showNew && <NewRegulatoryWatchModal onClose={()=>setShowNew(false)} onCreated={handleCreated}/>}
+  </div>;
+}
+
+/* ============================= RELATIONS BCC ============================= */
+// Demande du 16/12/2026 : « développer dans le détail » ce sous-menu —
+// jusque-là 2 lignes de démonstration codées en dur (migrées en base le même
+// jour — voir api/app/seed.py).
+
+function BccRelationEditForm({item,onSave,onCancel}){
+  const [form,setForm] = useState({
+    objet: item.objet, type_correspondance: item.type_correspondance,
+    date_reception: item.date_reception||"", echeance_reponse: item.echeance_reponse||"",
+    statut: item.statut, responsable: item.responsable||"", observations: item.observations||"",
+  });
+  const [busy,setBusy] = useState(false);
+  const [err,setErr] = useState(null);
+
+  async function save(){
+    setBusy(true); setErr(null);
+    try{
+      const updated = await apiFetch("/bcc-relations/"+item.id, {method:"PATCH", body: JSON.stringify(form)});
+      onSave(updated);
+    }catch(e){ setErr(e.message); } finally{ setBusy(false); }
+  }
+
+  return <div>
+    {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>{err}</div>}
+    <div className="field"><label>Objet</label><textarea rows={2} value={form.objet} onChange={e=>setForm({...form,objet:e.target.value})}/></div>
+    <div className="field"><label>Type</label>
+      <select value={form.type_correspondance} onChange={e=>setForm({...form,type_correspondance:e.target.value})}>
+        <option>Requête</option><option>Inspection</option><option>Mise en demeure</option><option>Courrier</option><option>Autre</option>
+      </select>
+    </div>
+    <div className="field"><label>Date de réception</label><input type="text" value={form.date_reception} onChange={e=>setForm({...form,date_reception:e.target.value})}/></div>
+    <div className="field"><label>Échéance de réponse</label><input type="text" placeholder="date, ou 'Clôturée'" value={form.echeance_reponse} onChange={e=>setForm({...form,echeance_reponse:e.target.value})}/></div>
+    <div className="field"><label>Statut</label>
+      <select value={form.statut} onChange={e=>setForm({...form,statut:e.target.value})}>
+        <option>En cours</option><option>Répondu</option><option>Conforme</option><option>Non conforme</option><option>Clôturée</option>
+      </select>
+    </div>
+    <div className="field"><label>Responsable</label><input type="text" value={form.responsable} onChange={e=>setForm({...form,responsable:e.target.value})}/></div>
+    <div className="field"><label>Observations</label><textarea rows={2} value={form.observations} onChange={e=>setForm({...form,observations:e.target.value})}/></div>
+    <div style={{display:"flex",gap:8,marginTop:6}}>
+      <button className="btn" onClick={save} disabled={busy}>{busy?"Enregistrement…":"Enregistrer"}</button>
+      <button className="btn-outline" onClick={onCancel}>Annuler</button>
+    </div>
+  </div>;
+}
+
+function BccRelationDetailModal({item,canEdit,onClose,onSaved}){
+  const [editing,setEditing] = useState(false);
+  return <Modal title={item.reference} onClose={onClose}>
+    <div style={{display:"flex",gap:8,marginBottom:10,flexWrap:"wrap"}}>
+      <Badge>{item.type_correspondance}</Badge>
+      <span className="badge b-navy">{item.statut}</span>
+    </div>
+    <p style={{fontSize:13,lineHeight:1.6,margin:"0 0 10px"}}>{item.objet}</p>
+    <div className="kv"><span className="k">Date de réception</span><span>{item.date_reception||"—"}</span></div>
+    <div className="kv"><span className="k">Échéance de réponse</span><span>{item.echeance_reponse||"—"}</span></div>
+    <div className="kv"><span className="k">Responsable</span><span>{item.responsable||"—"}</span></div>
+    {item.observations && <div className="kv"><span className="k">Observations</span><span className="wrap-cell" style={{maxWidth:260,textAlign:"right"}}>{item.observations}</span></div>}
+    {canEdit && !editing && <button className="btn-outline" style={{marginTop:12,width:"100%"}} onClick={()=>setEditing(true)}>Mettre à jour</button>}
+    {editing && <div style={{marginTop:12}}><BccRelationEditForm item={item} onSave={(u)=>{onSaved(u);setEditing(false);}} onCancel={()=>setEditing(false)}/></div>}
+  </Modal>;
+}
+
+function NewBccRelationModal({onClose,onCreated}){
+  const [form,setForm] = useState({reference:"",objet:"",type_correspondance:"Requête",date_reception:"",echeance_reponse:"",statut:"En cours"});
+  const [busy,setBusy] = useState(false);
+  const [err,setErr] = useState(null);
+
+  async function submit(){
+    setBusy(true); setErr(null);
+    try{
+      const created = await apiFetch("/bcc-relations", {method:"POST", body: JSON.stringify(form)});
+      onCreated(created);
+    }catch(e){ setErr(e.message); } finally{ setBusy(false); }
+  }
+
+  return <Modal title="Nouvelle correspondance BCC" onClose={onClose}>
+    {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>{err}</div>}
+    <div className="field"><label>Référence</label><input type="text" placeholder="ex. BCC-2026-xxx" value={form.reference} onChange={e=>setForm({...form,reference:e.target.value})}/></div>
+    <div className="field"><label>Objet</label><textarea rows={2} value={form.objet} onChange={e=>setForm({...form,objet:e.target.value})}/></div>
+    <div className="field"><label>Type</label>
+      <select value={form.type_correspondance} onChange={e=>setForm({...form,type_correspondance:e.target.value})}>
+        <option>Requête</option><option>Inspection</option><option>Mise en demeure</option><option>Courrier</option><option>Autre</option>
+      </select>
+    </div>
+    <div className="field"><label>Date de réception</label><input type="text" value={form.date_reception} onChange={e=>setForm({...form,date_reception:e.target.value})}/></div>
+    <div className="field"><label>Échéance de réponse</label><input type="text" value={form.echeance_reponse} onChange={e=>setForm({...form,echeance_reponse:e.target.value})}/></div>
+    <button className="btn" onClick={submit} disabled={busy||!form.reference||!form.objet}>{busy?"Enregistrement…":"Créer"}</button>
+  </Modal>;
+}
+
+function BccRelationsTab(){
+  const user = React.useContext(UserContext);
+  const canEdit = canEditBcc(user);
+  const [items,setItems] = useState([]);
+  const [loading,setLoading] = useState(true);
+  const [err,setErr] = useState(null);
+  const [q,setQ] = useState("");
+  const [statutFilter,setStatutFilter] = useState("");
+  const [showNew,setShowNew] = useState(false);
+  const [sel,setSel] = useState(null);
+  const {sortKey,sortDir,toggleSort} = useSort();
+  const BCC_ACCESSORS = {reference:b=>b.reference, objet:b=>b.objet, type_correspondance:b=>b.type_correspondance, echeance_reponse:b=>b.echeance_reponse, statut:b=>b.statut};
+
+  function load(){
+    setLoading(true); setErr(null);
+    apiFetch("/bcc-relations").then(setItems).catch(e=>setErr(e.message)).finally(()=>setLoading(false));
+  }
+  useEffect(load, []);
+
+  const filtered = items.filter(b=>{
+    if(statutFilter && b.statut!==statutFilter) return false;
+    if(q && !((b.reference||"")+(b.objet||"")).toLowerCase().includes(q.toLowerCase())) return false;
+    return true;
+  });
+  const sorted = sortRows(filtered, sortKey, sortDir, (row,key)=>BCC_ACCESSORS[key](row));
+
+  function handleCreated(b){ setItems([b,...items]); setShowNew(false); }
+  function handleSaved(b){ setItems(items.map(x=>x.id===b.id?b:x)); setSel(b); }
+
+  const enCours = items.filter(b=>b.statut==="En cours").length;
+
+  return <div>
+    <div className="grid grid-4" style={{marginBottom:14}}>
+      <KPI label="Correspondances suivies" value={items.length}/>
+      <KPI label="En cours" value={enCours} subClass={enCours>0?"bad":"good"}/>
+      <KPI label="Conformes" value={items.filter(b=>b.statut==="Conforme").length}/>
+      <KPI label="Non conformes" value={items.filter(b=>b.statut==="Non conforme").length} subClass="bad"/>
+    </div>
+    <Toolbar>
+      <SearchBox value={q} onChange={setQ} placeholder="Rechercher une référence, un objet…"/>
+      <select value={statutFilter} onChange={e=>setStatutFilter(e.target.value)}>
+        <option value="">Tous les statuts</option>
+        <option>En cours</option><option>Répondu</option><option>Conforme</option><option>Non conforme</option><option>Clôturée</option>
+      </select>
+      {canEdit && <button className="btn" onClick={()=>setShowNew(true)}>+ Nouvelle correspondance</button>}
+      <button className="btn-outline" onClick={load}>Rafraîchir</button>
+    </Toolbar>
+    {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>Connexion à l'API impossible : {err}</div>}
+    <div className="card">
+      {loading && <div className="empty">Chargement des relations BCC…</div>}
+      {!loading && !err && <table>
+        <thead><tr>
+          <ThSort label="Référence" col="reference" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+          <ThSort label="Objet" col="objet" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+          <ThSort label="Type" col="type_correspondance" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+          <ThSort label="Échéance réponse" col="echeance_reponse" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+          <ThSort label="Statut" col="statut" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+        </tr></thead>
+        <tbody>
+          {sorted.map(b=>(
+            <tr key={b.id} style={{cursor:"pointer"}} onClick={()=>setSel(b)}>
+              <td style={{fontWeight:700,whiteSpace:"nowrap"}}>{b.reference}</td>
+              <td><ClampedText text={b.objet} maxWidth={320}/></td>
+              <td>{b.type_correspondance}</td>
+              <td style={{whiteSpace:"nowrap"}}>{b.echeance_reponse||"—"}</td>
+              <td><Badge>{b.statut}</Badge></td>
+            </tr>
+          ))}
+          {sorted.length===0 && <tr><td colSpan="5" className="empty">Aucune correspondance ne correspond aux filtres.</td></tr>}
+        </tbody>
+      </table>}
+    </div>
+    {sel && <BccRelationDetailModal item={sel} canEdit={canEdit} onClose={()=>setSel(null)} onSaved={handleSaved}/>}
+    {showNew && <NewBccRelationModal onClose={()=>setShowNew(false)} onCreated={handleCreated}/>}
+  </div>;
+}
+
+/* ============================= MISES À L'INDEX & GELS ============================= */
+// Demande du 16/12/2026 : « développer dans le détail » ce sous-menu —
+// jusque-là 1 ligne de démonstration codée en dur (migrée en base le même
+// jour — voir api/app/seed.py). `client_concerne` reste volontairement un
+// texte libre et discret : aucune donnée client nominative n'est introduite
+// dans ce prototype.
+
+function SanctionMeasureEditForm({item,onSave,onCancel}){
+  const [form,setForm] = useState({
+    nature: item.nature, client_concerne: item.client_concerne,
+    autorite_emettrice: item.autorite_emettrice||"", date_decision: item.date_decision||"",
+    statut_execution: item.statut_execution, preuve_archivee: item.preuve_archivee,
+    observations: item.observations||"",
+  });
+  const [busy,setBusy] = useState(false);
+  const [err,setErr] = useState(null);
+
+  async function save(){
+    setBusy(true); setErr(null);
+    try{
+      const updated = await apiFetch("/sanctions-index/"+item.id, {method:"PATCH", body: JSON.stringify(form)});
+      onSave(updated);
+    }catch(e){ setErr(e.message); } finally{ setBusy(false); }
+  }
+
+  return <div>
+    {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>{err}</div>}
+    <div className="field"><label>Nature</label>
+      <select value={form.nature} onChange={e=>setForm({...form,nature:e.target.value})}>
+        <option>Gel judiciaire</option><option>Gel administratif</option><option>Mise à l'index CENAREF</option><option>Sanction internationale (listes GAFI/ONU/UE)</option>
+      </select>
+    </div>
+    <div className="field"><label>Client concerné (référence discrète)</label><input type="text" value={form.client_concerne} onChange={e=>setForm({...form,client_concerne:e.target.value})}/></div>
+    <div className="field"><label>Autorité émettrice</label><input type="text" value={form.autorite_emettrice} onChange={e=>setForm({...form,autorite_emettrice:e.target.value})}/></div>
+    <div className="field"><label>Date de la décision</label><input type="text" value={form.date_decision} onChange={e=>setForm({...form,date_decision:e.target.value})}/></div>
+    <div className="field"><label>Statut d'exécution</label>
+      <select value={form.statut_execution} onChange={e=>setForm({...form,statut_execution:e.target.value})}>
+        <option>À exécuter</option><option>En cours d'exécution</option><option>Exécuté — preuve archivée</option><option>Levé</option>
+      </select>
+    </div>
+    <div className="field" style={{display:"flex",alignItems:"center",gap:8}}>
+      <input type="checkbox" id="sanction-preuve" checked={form.preuve_archivee} onChange={e=>setForm({...form,preuve_archivee:e.target.checked})}/>
+      <label htmlFor="sanction-preuve" style={{margin:0}}>Preuve d'exécution archivée</label>
+    </div>
+    <div className="field"><label>Observations</label><textarea rows={2} value={form.observations} onChange={e=>setForm({...form,observations:e.target.value})}/></div>
+    <div style={{display:"flex",gap:8,marginTop:6}}>
+      <button className="btn" onClick={save} disabled={busy}>{busy?"Enregistrement…":"Enregistrer"}</button>
+      <button className="btn-outline" onClick={onCancel}>Annuler</button>
+    </div>
+  </div>;
+}
+
+function SanctionMeasureDetailModal({item,canEdit,onClose,onSaved}){
+  const [editing,setEditing] = useState(false);
+  return <Modal title={item.decision} onClose={onClose}>
+    <div style={{display:"flex",gap:8,marginBottom:10,flexWrap:"wrap"}}>
+      <Badge>{item.nature}</Badge>
+      <span className="badge b-navy">{item.statut_execution}</span>
+      {item.preuve_archivee && <span className="badge b-green">Preuve archivée</span>}
+    </div>
+    <div className="kv"><span className="k">Client concerné</span><span>{item.client_concerne}</span></div>
+    <div className="kv"><span className="k">Autorité émettrice</span><span>{item.autorite_emettrice||"—"}</span></div>
+    <div className="kv"><span className="k">Date de la décision</span><span>{item.date_decision||"—"}</span></div>
+    {item.observations && <div className="kv"><span className="k">Observations</span><span className="wrap-cell" style={{maxWidth:260,textAlign:"right"}}>{item.observations}</span></div>}
+    {canEdit && !editing && <button className="btn-outline" style={{marginTop:12,width:"100%"}} onClick={()=>setEditing(true)}>Mettre à jour l'exécution</button>}
+    {editing && <div style={{marginTop:12}}><SanctionMeasureEditForm item={item} onSave={(u)=>{onSaved(u);setEditing(false);}} onCancel={()=>setEditing(false)}/></div>}
+  </Modal>;
+}
+
+function NewSanctionMeasureModal({onClose,onCreated}){
+  const [form,setForm] = useState({decision:"",nature:"Gel judiciaire",client_concerne:"",autorite_emettrice:"",date_decision:"",statut_execution:"À exécuter"});
+  const [busy,setBusy] = useState(false);
+  const [err,setErr] = useState(null);
+
+  async function submit(){
+    setBusy(true); setErr(null);
+    try{
+      const created = await apiFetch("/sanctions-index", {method:"POST", body: JSON.stringify(form)});
+      onCreated(created);
+    }catch(e){ setErr(e.message); } finally{ setBusy(false); }
+  }
+
+  return <Modal title="Nouvelle mesure (gel / mise à l'index)" onClose={onClose}>
+    {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>{err}</div>}
+    <div className="field"><label>Décision (référence)</label><input type="text" placeholder="ex. Gel judiciaire n°2026-xx" value={form.decision} onChange={e=>setForm({...form,decision:e.target.value})}/></div>
+    <div className="field"><label>Nature</label>
+      <select value={form.nature} onChange={e=>setForm({...form,nature:e.target.value})}>
+        <option>Gel judiciaire</option><option>Gel administratif</option><option>Mise à l'index CENAREF</option><option>Sanction internationale (listes GAFI/ONU/UE)</option>
+      </select>
+    </div>
+    <div className="field"><label>Client concerné (référence discrète — jamais de nom)</label><input type="text" value={form.client_concerne} onChange={e=>setForm({...form,client_concerne:e.target.value})}/></div>
+    <div className="field"><label>Autorité émettrice</label><input type="text" value={form.autorite_emettrice} onChange={e=>setForm({...form,autorite_emettrice:e.target.value})}/></div>
+    <div className="field"><label>Date de la décision</label><input type="text" value={form.date_decision} onChange={e=>setForm({...form,date_decision:e.target.value})}/></div>
+    <button className="btn" onClick={submit} disabled={busy||!form.decision||!form.client_concerne}>{busy?"Enregistrement…":"Créer"}</button>
+  </Modal>;
+}
+
+function SanctionsIndexTab(){
+  const user = React.useContext(UserContext);
+  const canEdit = canEditSanctions(user);
+  const [items,setItems] = useState([]);
+  const [loading,setLoading] = useState(true);
+  const [err,setErr] = useState(null);
+  const [q,setQ] = useState("");
+  const [statutFilter,setStatutFilter] = useState("");
+  const [showNew,setShowNew] = useState(false);
+  const [sel,setSel] = useState(null);
+  const {sortKey,sortDir,toggleSort} = useSort();
+  const SANCTION_ACCESSORS = {decision:s=>s.decision, nature:s=>s.nature, client_concerne:s=>s.client_concerne, statut_execution:s=>s.statut_execution};
+
+  function load(){
+    setLoading(true); setErr(null);
+    apiFetch("/sanctions-index").then(setItems).catch(e=>setErr(e.message)).finally(()=>setLoading(false));
+  }
+  useEffect(load, []);
+
+  const filtered = items.filter(s=>{
+    if(statutFilter && s.statut_execution!==statutFilter) return false;
+    if(q && !((s.decision||"")+(s.client_concerne||"")).toLowerCase().includes(q.toLowerCase())) return false;
+    return true;
+  });
+  const sorted = sortRows(filtered, sortKey, sortDir, (row,key)=>SANCTION_ACCESSORS[key](row));
+
+  function handleCreated(s){ setItems([s,...items]); setShowNew(false); }
+  function handleSaved(s){ setItems(items.map(x=>x.id===s.id?s:x)); setSel(s); }
+
+  const aExecuter = items.filter(s=>s.statut_execution==="À exécuter").length;
+
+  return <div>
+    <div className="card" style={{marginBottom:12,background:"#FFF7EC",border:"1px solid #F0DBA8"}}>
+      <div style={{fontSize:13,color:"#8A6400"}}>⚠ Aucune donnée client nominative n'est stockée ici — le champ « Client concerné » reste une référence de dossier discrète, de la seule responsabilité de l'institution.</div>
+    </div>
+    <div className="grid grid-4" style={{marginBottom:14}}>
+      <KPI label="Mesures suivies" value={items.length}/>
+      <KPI label="À exécuter" value={aExecuter} subClass={aExecuter>0?"bad":"good"}/>
+      <KPI label="Exécutées — preuve archivée" value={items.filter(s=>s.statut_execution==="Exécuté — preuve archivée").length}/>
+      <KPI label="Levées" value={items.filter(s=>s.statut_execution==="Levé").length}/>
+    </div>
+    <Toolbar>
+      <SearchBox value={q} onChange={setQ} placeholder="Rechercher une décision, un dossier…"/>
+      <select value={statutFilter} onChange={e=>setStatutFilter(e.target.value)}>
+        <option value="">Tous les statuts</option>
+        <option>À exécuter</option><option>En cours d'exécution</option><option>Exécuté — preuve archivée</option><option>Levé</option>
+      </select>
+      {canEdit && <button className="btn" onClick={()=>setShowNew(true)}>+ Nouvelle mesure</button>}
+      <button className="btn-outline" onClick={load}>Rafraîchir</button>
+    </Toolbar>
+    {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>Connexion à l'API impossible : {err}</div>}
+    <div className="card">
+      {loading && <div className="empty">Chargement des mesures…</div>}
+      {!loading && !err && <table>
+        <thead><tr>
+          <ThSort label="Décision" col="decision" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+          <ThSort label="Nature" col="nature" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+          <ThSort label="Client concerné" col="client_concerne" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+          <ThSort label="Statut d'exécution" col="statut_execution" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
+        </tr></thead>
+        <tbody>
+          {sorted.map(s=>(
+            <tr key={s.id} style={{cursor:"pointer"}} onClick={()=>setSel(s)}>
+              <td style={{fontWeight:700,whiteSpace:"nowrap"}}>{s.decision}</td>
+              <td>{s.nature}</td>
+              <td>{s.client_concerne}</td>
+              <td><Badge>{s.statut_execution}</Badge></td>
+            </tr>
+          ))}
+          {sorted.length===0 && <tr><td colSpan="4" className="empty">Aucune mesure ne correspond aux filtres.</td></tr>}
+        </tbody>
+      </table>}
+    </div>
+    {sel && <SanctionMeasureDetailModal item={sel} canEdit={canEdit} onClose={()=>setSel(null)} onSaved={handleSaved}/>}
+    {showNew && <NewSanctionMeasureModal onClose={()=>setShowNew(false)} onCreated={handleCreated}/>}
+  </div>;
+}
+
 function Reglementaire(){
   const [tab,setTab] = useState("registre");
   const [openTextId,setOpenTextId] = useState(null);
@@ -1849,59 +2372,15 @@ function Reglementaire(){
 
     {tab==="pack" && <RegulatoryPackTab openTextId={openTextId} onOpenTextConsumed={()=>setOpenTextId(null)}/>}
 
-    {tab==="veille" && <div>
-      <StatusBanner level="partial"/>
-      <div className="card" style={{marginBottom:12,background:"#FFF7EC",border:"1px solid #F0DBA8"}}>
-        <div style={{fontSize:13,color:"#8A6400"}}>⚠ Pack réglementaire RDC — BCC/CENAREF : compilation à partir de <b>sources publiques</b> (GAFI/GABAC, presse économique, recueils de textes). Aucune entrée n'est <b>vérifiée juridiquement</b> sur source primaire (Journal Officiel, bcc.cd, CENAREF) — à confirmer avant tout usage de conformité réel.</div>
-      </div>
-      <div className="card">
-        <div className="section-title">Textes réglementaires identifiés (RDC — BCC / CENAREF / GAFI)</div>
-        <table>
-          <thead><tr><th>Date</th><th>Source</th><th>Objet</th><th>Impact préliminaire</th><th>Vérifié</th><th></th></tr></thead>
-          <tbody>
-            {REGWATCH_SEED.map((r,i)=>(
-              <tr key={i}>
-                <td style={{whiteSpace:"nowrap"}}>{r.date}</td>
-                <td><Badge>{r.source}</Badge></td>
-                <td><ClampedText text={r.titre} maxWidth={320}/></td>
-                <td><ClampedText text={r.impact} maxWidth={260} style={{color:"var(--muted)"}}/></td>
-                <td>{r.verifie ? <span className="badge b-green">Oui</span> : <span className="badge b-amber">Non</span>}</td>
-                <td>{r.lien && <a href={r.lien} target="_blank" rel="noopener noreferrer" style={{fontSize:12,color:"var(--orange)",fontWeight:700}}>Source ↗</a>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>}
+    {tab==="veille" && <div><StatusBanner level="dev"/><RegulatoryWatchTab/></div>}
 
     {tab==="registre" && <ObligationsRegistryTab onViewSource={viewSource}/>}
 
     {tab==="reporting" && <RegulatoryReportsTab onViewSource={viewSource}/>}
 
-    {tab==="bcc" && <div>
-      <StatusBanner level="planned"/>
-      <div className="card">
-        <table>
-          <thead><tr><th>Référence</th><th>Objet</th><th>Type</th><th>Échéance réponse</th><th>Statut</th></tr></thead>
-          <tbody>
-            <tr><td>BCC-2026-114</td><td>Demande d'informations — exposition secteur minier</td><td>Requête</td><td>2026-12-20</td><td><Badge>En cours</Badge></td></tr>
-            <tr><td>BCC-2026-098</td><td>Mission de supervision LBC/FTP</td><td>Inspection</td><td>Clôturée</td><td><Badge>Conforme</Badge></td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>}
+    {tab==="bcc" && <div><StatusBanner level="dev"/><BccRelationsTab/></div>}
 
-    {tab==="index" && <div>
-      <StatusBanner level="planned"/>
-      <div className="card">
-        <table>
-          <thead><tr><th>Décision</th><th>Nature</th><th>Client concerné</th><th>Statut d'exécution</th></tr></thead>
-          <tbody>
-            <tr><td>Gel judiciaire n°2026-77</td><td>Gel judiciaire</td><td>Dossier confidentiel</td><td><Badge>Exécuté — preuve archivée</Badge></td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>}
+    {tab==="index" && <div><StatusBanner level="dev"/><SanctionsIndexTab/></div>}
   </div>;
 }
 

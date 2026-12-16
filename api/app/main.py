@@ -15,6 +15,9 @@ from .routers import (
     users,
     doc_reference,
     regulatory_reports,
+    regulatory_watch,
+    bcc_relations,
+    sanctions_index,
 )
 
 app = FastAPI(
@@ -48,6 +51,9 @@ app.include_router(bulk_import.router)
 app.include_router(users.router)
 app.include_router(doc_reference.router)
 app.include_router(regulatory_reports.router)
+app.include_router(regulatory_watch.router)
+app.include_router(bcc_relations.router)
+app.include_router(sanctions_index.router)
 
 
 @app.on_event("startup")

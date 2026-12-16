@@ -461,3 +461,99 @@ class RegulatoryReportHistory(SQLModel, table=True):
     date_soumission: datetime = Field(default_factory=datetime.utcnow)
     commentaire: Optional[str] = Field(default=None)
     soumis_par: Optional[str] = Field(default=None)
+
+
+class RegulatoryWatchItem(SQLModel, table=True):
+    """Veille réglementaire (demande du 16/12/2026 : « développer dans le
+    détail » le sous-menu, jusque-là un simple tableau de démonstration codé
+    en dur dans le prototype — REGWATCH_SEED).
+
+    Identification en continu des textes, projets de loi et évolutions du
+    cadre BCC/CENAREF/GAFI susceptibles d'affecter la conformité de
+    l'institution, AVANT qu'ils ne soient (le cas échéant) intégrés au Pack
+    réglementaire RDC (une fois le texte définitif collecté et structuré en
+    articles) ou au registre des obligations (une fois l'obligation elle-même
+    formalisée).
+
+    Donnée de référence PARTAGÉE entre institutions (pas de institution_id),
+    comme DocReferenceItem/RegulatoryText : une veille réglementaire nationale
+    n'est pas propre à une seule banque.
+    """
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    date: str = Field(description="Date de l'évènement/texte, en texte libre (ex. '2027-04-09 (à venir)')")
+    source: str = Field(index=True, description="Ex. BCC, CENAREF, Assemblée Nationale, Ministère des Finances, GAFI/GABAC")
+    titre: str = Field(index=True)
+    impact: str = Field(description="Impact préliminaire identifié sur le dispositif de conformité")
+    lien: Optional[str] = Field(default=None, description="Lien vers la source d'origine")
+    verifie: bool = Field(default=False, description="Vérifié juridiquement sur source primaire (Journal Officiel, bcc.cd, CENAREF...)")
+    statut_suivi: str = Field(
+        default="À analyser",
+        description="À analyser | Analysé — sans impact | Suivi en cours | Intégré au registre des obligations",
+    )
+    responsable_suivi: Optional[str] = Field(default=None)
+    commentaire: Optional[str] = Field(default=None)
+    modifie_manuellement: bool = Field(default=False)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class BccCorrespondance(SQLModel, table=True):
+    """Relations BCC (demande du 16/12/2026 : « développer dans le détail »
+    le sous-menu) — suivi des courriers, requêtes et missions de supervision
+    échangés avec la Banque Centrale du Congo.
+
+    Propre à chaque institution (contrairement à la veille réglementaire) :
+    la correspondance avec le superviseur concerne la banque elle-même.
+    """
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    institution_id: int = Field(foreign_key="institution.id", index=True)
+    reference: str = Field(index=True, description="Référence BCC ou interne (ex. BCC-2026-114)")
+    objet: str
+    type_correspondance: str = Field(
+        default="Requête",
+        description="Requête | Inspection | Mise en demeure | Courrier | Autre",
+    )
+    date_reception: Optional[str] = Field(default=None)
+    echeance_reponse: Optional[str] = Field(default=None, description="Date d'échéance, ou mention libre (ex. 'Clôturée')")
+    statut: str = Field(default="En cours", description="En cours | Répondu | Conforme | Non conforme | Clôturée")
+    responsable: Optional[str] = Field(default=None)
+    observations: Optional[str] = Field(default=None)
+    modifie_manuellement: bool = Field(default=False)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class SanctionMeasure(SQLModel, table=True):
+    """Mises à l'index & gels (demande du 16/12/2026 : « développer dans le
+    détail » le sous-menu) — suivi des mesures de gel (judiciaire,
+    administratif) et des inscriptions sur listes de sanctions concernant la
+    clientèle de l'institution.
+
+    Propre à chaque institution. Le champ `client_concerne` reste
+    volontairement un texte libre et discret (ex. « Dossier confidentiel »,
+    une référence interne) : ce prototype ne stocke pas de donnée client
+    nominative dans cette table de suivi (rubrique 53 — prudence sur les
+    données sensibles).
+    """
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    institution_id: int = Field(foreign_key="institution.id", index=True)
+    decision: str = Field(index=True, description="Référence de la décision (ex. Gel judiciaire n°2026-77)")
+    nature: str = Field(
+        default="Gel judiciaire",
+        description="Gel judiciaire | Gel administratif | Mise à l'index CENAREF | Sanction internationale (listes GAFI/ONU/UE)",
+    )
+    client_concerne: str = Field(description="Référence discrète du dossier — jamais de donnée client nominative dans ce prototype")
+    autorite_emettrice: Optional[str] = Field(default=None)
+    date_decision: Optional[str] = Field(default=None)
+    statut_execution: str = Field(
+        default="À exécuter",
+        description="À exécuter | En cours d'exécution | Exécuté — preuve archivée | Levé",
+    )
+    preuve_archivee: bool = Field(default=False)
+    observations: Optional[str] = Field(default=None)
+    modifie_manuellement: bool = Field(default=False)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)

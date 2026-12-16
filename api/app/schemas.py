@@ -415,3 +415,126 @@ class RegulatoryReportHistoryOut(BaseModel):
     date_soumission: datetime
     commentaire: Optional[str]
     soumis_par: Optional[str]
+
+
+# ---------------------------------------------------------------------------
+# Veille réglementaire / Relations BCC / Mises à l'index & gels (demande du
+# 16/12/2026 : « développer dans le détail » ces sous-menus — jusque-là de
+# simples tableaux de démonstration codés en dur dans le prototype).
+# ---------------------------------------------------------------------------
+
+class RegulatoryWatchItemOut(BaseModel):
+    id: int
+    date: str
+    source: str
+    titre: str
+    impact: str
+    lien: Optional[str]
+    verifie: bool
+    statut_suivi: str
+    responsable_suivi: Optional[str]
+    commentaire: Optional[str]
+    modifie_manuellement: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class RegulatoryWatchItemCreate(BaseModel):
+    date: str
+    source: str
+    titre: str
+    impact: str
+    lien: Optional[str] = None
+    verifie: bool = False
+    statut_suivi: str = "À analyser"
+    responsable_suivi: Optional[str] = None
+    commentaire: Optional[str] = None
+
+
+class RegulatoryWatchItemUpdate(BaseModel):
+    """Édition — y compris la correction des champs d'origine (date, source,
+    titre, impact, lien), contrairement à la bibliothèque réglementaire : une
+    veille réglementaire n'a pas de "fichier source" figé à préserver, elle
+    est amendée au fil de l'eau par la cellule de veille elle-même."""
+
+    date: Optional[str] = None
+    source: Optional[str] = None
+    titre: Optional[str] = None
+    impact: Optional[str] = None
+    lien: Optional[str] = None
+    verifie: Optional[bool] = None
+    statut_suivi: Optional[str] = None
+    responsable_suivi: Optional[str] = None
+    commentaire: Optional[str] = None
+
+
+class BccCorrespondanceOut(BaseModel):
+    id: int
+    reference: str
+    objet: str
+    type_correspondance: str
+    date_reception: Optional[str]
+    echeance_reponse: Optional[str]
+    statut: str
+    responsable: Optional[str]
+    observations: Optional[str]
+    modifie_manuellement: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class BccCorrespondanceCreate(BaseModel):
+    reference: str
+    objet: str
+    type_correspondance: str = "Requête"
+    date_reception: Optional[str] = None
+    echeance_reponse: Optional[str] = None
+    statut: str = "En cours"
+    responsable: Optional[str] = None
+    observations: Optional[str] = None
+
+
+class BccCorrespondanceUpdate(BaseModel):
+    objet: Optional[str] = None
+    type_correspondance: Optional[str] = None
+    date_reception: Optional[str] = None
+    echeance_reponse: Optional[str] = None
+    statut: Optional[str] = None
+    responsable: Optional[str] = None
+    observations: Optional[str] = None
+
+
+class SanctionMeasureOut(BaseModel):
+    id: int
+    decision: str
+    nature: str
+    client_concerne: str
+    autorite_emettrice: Optional[str]
+    date_decision: Optional[str]
+    statut_execution: str
+    preuve_archivee: bool
+    observations: Optional[str]
+    modifie_manuellement: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class SanctionMeasureCreate(BaseModel):
+    decision: str
+    nature: str = "Gel judiciaire"
+    client_concerne: str
+    autorite_emettrice: Optional[str] = None
+    date_decision: Optional[str] = None
+    statut_execution: str = "À exécuter"
+    preuve_archivee: bool = False
+    observations: Optional[str] = None
+
+
+class SanctionMeasureUpdate(BaseModel):
+    nature: Optional[str] = None
+    client_concerne: Optional[str] = None
+    autorite_emettrice: Optional[str] = None
+    date_decision: Optional[str] = None
+    statut_execution: Optional[str] = None
+    preuve_archivee: Optional[bool] = None
+    observations: Optional[str] = None

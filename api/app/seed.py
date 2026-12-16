@@ -10,11 +10,90 @@ l'API de bout en bout (voir README.md).
 from sqlmodel import Session, select
 
 from .database import engine, init_db
-from .models import Institution, Obligation, RegulatoryText, User
+from .models import (
+    BccCorrespondance,
+    Institution,
+    Obligation,
+    RegulatoryText,
+    RegulatoryWatchItem,
+    SanctionMeasure,
+    User,
+)
 from .security import hash_password
 
 DEMO_EMAIL = "directeur.conformite@demo-cip.cd"
 DEMO_PASSWORD = "ChangeMoi!2026"
+
+# ---------------------------------------------------------------------------
+# Veille réglementaire — anciennement REGWATCH_SEED, codé en dur côté frontend
+# (migré en base le 16/12/2026 : « développer dans le détail » ce sous-menu).
+# Repéré le 14-16/12/2026 à partir de sources PUBLIQUES (presse économique
+# spécialisée, sites officiels quand accessibles) — non vérifié juridiquement
+# sur source primaire (voir le champ `verifie`).
+# ---------------------------------------------------------------------------
+REGULATORY_WATCH_SEED = [
+    dict(date="2027-04-09 (à venir)", source="BCC", titre="Interdiction des paiements en espèces en devises étrangères",
+         impact="Échéance à anticiper — virements, cartes et mobile money restent autorisés",
+         lien="https://www.capmad.com/article/rdc-la-banque-centrale-cale-au-9-avril-2027-linterdiction-des-paiements-cash-en-devises-et-met-les-banques-en-ordre-de-bataille",
+         verifie=False, statut_suivi="Suivi en cours"),
+    dict(date="2026-07-08", source="CENAREF", titre="Admission de la CENAREF au Groupe Egmont",
+         impact="Échanges facilités avec 170+ cellules de renseignement financier",
+         lien="https://www.capmad.com/article/la-cenaref-de-rdc-admise-au-groupe-egmont-pour-intensifier-la-lutte-contre-les-flux-financiers-illicites",
+         verifie=False, statut_suivi="Analysé — sans impact"),
+    dict(date="2025-12-30", source="Assemblée Nationale", titre="Loi n°25/61 « Loi Katuala » — réforme du cadre prudentiel bancaire",
+         impact="Assouplissement des exigences d'actionnariat — à répercuter en gouvernance",
+         lien="https://fr.allafrica.com/stories/202602050527.html",
+         verifie=False, statut_suivi="À analyser"),
+    dict(date="2025-10-29", source="BCC", titre="Instruction n°62 — transport physique de fonds et valeurs",
+         impact="Vérifier le dispositif de surveillance des flux de cash",
+         lien="https://regalert.today/topics/disclosure/CD",
+         verifie=False, statut_suivi="À analyser"),
+    dict(date="2026-09-28", source="Assemblée Nationale", titre="Projet de loi anti-corruption — déclaré recevable (pas encore en vigueur)",
+         impact="À suivre : changerait le cadre de conformité anti-corruption/KYC-PPE s'il est adopté",
+         lien="https://actualite.cd/2026/09/29/lassemblee-nationale-declare-recevable-le-projet-de-loi-portant-lutte-contre-la",
+         verifie=False, statut_suivi="Suivi en cours"),
+    dict(date="2021-08-09", source="Ministère des Finances", titre="Arrêté n°015/CAB/MIN/FINANCES/2021 — comité de coordination LBC/FTP",
+         impact="Seule base identifiée à ce jour pour l'autorité de coordination de l'art. 20 al. 2 de la loi n°22/068",
+         lien="https://fatf-gafi.org/content/dam/fatf-gafi/fsrb-fur/GABAC-2eme-RAP-RDC.pdf.coredownload.pdf",
+         verifie=False, statut_suivi="Intégré au registre des obligations"),
+    dict(date="2023-12-27", source="Ministère des Finances", titre="Stratégie Nationale LBC/FTP et Master Plan 2024-2026",
+         impact="Référentiel national à aligner avec le dispositif interne",
+         lien="https://www.fatf-gafi.org/content/dam/fatf-gafi/fsrb-fur/drc-fur-2024.pdf.coredownload.inline.pdf",
+         verifie=False, statut_suivi="Analysé — sans impact"),
+    dict(date="2023-09-05", source="BCC", titre="Instruction n°15 bis (Modif. n°4) — seuil USD 10 000 espèces/au porteur",
+         impact="Contrôler les dérogations et la déclaration CENAREF associée",
+         lien="https://regalert.today/document/65b4284f-58da-45f2-88dc-cd7107242306/text",
+         verifie=False, statut_suivi="Intégré au registre des obligations"),
+    dict(date="2022-12-27", source="Assemblée Nationale", titre="Loi n°22/068 — LBC/FTP et prolifération des armes de destruction massive",
+         impact="Texte-cadre actuellement en vigueur — base du registre des obligations",
+         lien="https://www.financialafrik.com/2023/10/04/tribune-la-nouvelle-dynamique-de-lutte-contre-la-criminalite-financiere-en-rdc/",
+         verifie=False, statut_suivi="Intégré au registre des obligations"),
+    dict(date="2021-04", source="GAFI/GABAC", titre="Rapport d'évaluation mutuelle RDC — RDC en liste grise depuis le 21/10/2022",
+         impact="Suivi des recommandations du GAFI à intégrer au plan de contrôle",
+         lien="https://www.fatf-gafi.org/en/countries/detail/Democratic-Republic-of-Congo.html",
+         verifie=False, statut_suivi="Suivi en cours"),
+]
+
+# ---------------------------------------------------------------------------
+# Relations BCC — anciennement 2 lignes codées en dur côté frontend (migré en
+# base le 16/12/2026).
+# ---------------------------------------------------------------------------
+BCC_CORRESPONDANCE_SEED = [
+    dict(reference="BCC-2026-114", objet="Demande d'informations — exposition secteur minier",
+         type_correspondance="Requête", echeance_reponse="2026-12-20", statut="En cours"),
+    dict(reference="BCC-2026-098", objet="Mission de supervision LBC/FTP",
+         type_correspondance="Inspection", echeance_reponse="Clôturée", statut="Conforme"),
+]
+
+# ---------------------------------------------------------------------------
+# Mises à l'index & gels — anciennement 1 ligne codée en dur côté frontend
+# (migré en base le 16/12/2026). `client_concerne` reste volontairement
+# discret (pas de donnée client nominative dans ce prototype).
+# ---------------------------------------------------------------------------
+SANCTIONS_INDEX_SEED = [
+    dict(decision="Gel judiciaire n°2026-77", nature="Gel judiciaire", client_concerne="Dossier confidentiel",
+         statut_execution="Exécuté — preuve archivée", preuve_archivee=True),
+]
 
 # ---------------------------------------------------------------------------
 # Pack réglementaire RDC — BCC / CENAREF
@@ -401,48 +480,92 @@ def run() -> None:
 
         existing = session.exec(select(Institution).where(Institution.name == "Banque Démonstration RDC")).first()
         if existing:
-            print("Le jeu de données de démonstration existe déjà — rien à faire.")
-            return
+            institution = existing
+        else:
+            institution = Institution(name="Banque Démonstration RDC", country_code="CD")
+            session.add(institution)
+            session.commit()
+            session.refresh(institution)
 
-        institution = Institution(name="Banque Démonstration RDC", country_code="CD")
-        session.add(institution)
-        session.commit()
-        session.refresh(institution)
-
-        admin = User(
-            institution_id=institution.id,
-            email=DEMO_EMAIL,
-            hashed_password=hash_password(DEMO_PASSWORD),
-            full_name="Directeur de la Conformité (démonstration)",
-            role="admin_fonctionnel",
-        )
-        session.add(admin)
-
-        # Les obligations de démonstration sont désormais tracées jusqu'à un
-        # texte réel du pack réglementaire (regulatory_text_id), au lieu d'une
-        # mention générique ("Loi RDC").
-        for ref, texte, autorite, direction, criticite, statut, source_ref in [
-            ("OB-001", "Mise en œuvre du questionnaire annuel de conformité LBC/FT (Instruction BCC n°15)", "BCC", "LBC/FTP", "Élevée", "Conforme", "Instruction BCC n°15"),
-            ("OB-002", "Respect du seuil de USD 10 000 sur les opérations en espèces ou au porteur", "BCC", "LBC/FTP", "Élevée", "Non conforme", "Instruction BCC n°15 bis"),
-            ("OB-003", "Mise à jour de l'évaluation nationale des risques BC/FT (art. 20 Loi n°22/068)", "Assemblée Nationale", "Conformité réglementaire", "Moyenne", "En retard", "Loi n°22/068"),
-            ("OB-004", "Anticipation de l'interdiction des paiements cash en devises étrangères (échéance 09/04/2027)", "BCC", "Conformité réglementaire", "Moyenne", "En analyse", "Réforme BCC — interdiction cash devises"),
-        ]:
-            session.add(
-                Obligation(
-                    institution_id=institution.id,
-                    reference=ref,
-                    texte=texte,
-                    autorite=autorite,
-                    direction=direction,
-                    criticite=criticite,
-                    statut=statut,
-                    regulatory_text_id=regulatory_texts_by_ref.get(source_ref),
-                )
+            admin = User(
+                institution_id=institution.id,
+                email=DEMO_EMAIL,
+                hashed_password=hash_password(DEMO_PASSWORD),
+                full_name="Directeur de la Conformité (démonstration)",
+                role="admin_fonctionnel",
             )
+            session.add(admin)
+
+            # Les obligations de démonstration sont désormais tracées jusqu'à un
+            # texte réel du pack réglementaire (regulatory_text_id), au lieu d'une
+            # mention générique ("Loi RDC").
+            for ref, texte, autorite, direction, criticite, statut, source_ref in [
+                ("OB-001", "Mise en œuvre du questionnaire annuel de conformité LBC/FT (Instruction BCC n°15)", "BCC", "LBC/FTP", "Élevée", "Conforme", "Instruction BCC n°15"),
+                ("OB-002", "Respect du seuil de USD 10 000 sur les opérations en espèces ou au porteur", "BCC", "LBC/FTP", "Élevée", "Non conforme", "Instruction BCC n°15 bis"),
+                ("OB-003", "Mise à jour de l'évaluation nationale des risques BC/FT (art. 20 Loi n°22/068)", "Assemblée Nationale", "Conformité réglementaire", "Moyenne", "En retard", "Loi n°22/068"),
+                ("OB-004", "Anticipation de l'interdiction des paiements cash en devises étrangères (échéance 09/04/2027)", "BCC", "Conformité réglementaire", "Moyenne", "En analyse", "Réforme BCC — interdiction cash devises"),
+            ]:
+                session.add(
+                    Obligation(
+                        institution_id=institution.id,
+                        reference=ref,
+                        texte=texte,
+                        autorite=autorite,
+                        direction=direction,
+                        criticite=criticite,
+                        statut=statut,
+                        regulatory_text_id=regulatory_texts_by_ref.get(source_ref),
+                    )
+                )
+            session.commit()
+            print("Jeu de données de démonstration créé.")
+            print(f"  Institution : {institution.name} (id={institution.id})")
+            print(f"  Connexion   : {DEMO_EMAIL} / {DEMO_PASSWORD}")
+
+        # --- Veille réglementaire / Relations BCC / Mises à l'index & gels ---
+        # upsert PAR CLÉ NATURELLE (même principe que le pack réglementaire plus
+        # haut), pour s'appliquer même après le tout premier déploiement (ces
+        # trois sous-menus n'existaient pas encore à la création de
+        # l'institution de démonstration — demande du 16/12/2026).
+        watch_added = 0
+        for w in REGULATORY_WATCH_SEED:
+            if session.exec(select(RegulatoryWatchItem).where(RegulatoryWatchItem.titre == w["titre"])).first():
+                continue  # ne jamais écraser une correction/un suivi déjà saisi par un utilisateur
+            session.add(RegulatoryWatchItem(**w))
+            watch_added += 1
+
+        bcc_added = 0
+        for b in BCC_CORRESPONDANCE_SEED:
+            if session.exec(
+                select(BccCorrespondance).where(
+                    BccCorrespondance.institution_id == institution.id,
+                    BccCorrespondance.reference == b["reference"],
+                )
+            ).first():
+                continue
+            session.add(BccCorrespondance(institution_id=institution.id, **b))
+            bcc_added += 1
+
+        sanctions_added = 0
+        for s in SANCTIONS_INDEX_SEED:
+            if session.exec(
+                select(SanctionMeasure).where(
+                    SanctionMeasure.institution_id == institution.id,
+                    SanctionMeasure.decision == s["decision"],
+                )
+            ).first():
+                continue
+            session.add(SanctionMeasure(institution_id=institution.id, **s))
+            sanctions_added += 1
+
         session.commit()
-        print("Jeu de données de démonstration créé.")
-        print(f"  Institution : {institution.name} (id={institution.id})")
-        print(f"  Connexion   : {DEMO_EMAIL} / {DEMO_PASSWORD}")
+        if watch_added or bcc_added or sanctions_added:
+            print(
+                f"Veille réglementaire : {watch_added} nouvelle(s) entrée(s). "
+                f"Relations BCC : {bcc_added}. Mises à l'index & gels : {sanctions_added}."
+            )
+        elif existing:
+            print("Le jeu de données de démonstration existe déjà — rien à faire de plus.")
 
 
 if __name__ == "__main__":
