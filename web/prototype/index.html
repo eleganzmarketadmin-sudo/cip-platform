@@ -497,6 +497,25 @@ function Modal({title,onClose,children}){
   </div>;
 }
 
+// Aperçu plein écran d'un PDF servi par l'API (voir viewApiFileBlob), sans
+// forcer un téléchargement. Volontairement en dehors de la classe .modal
+// générique (max-width 620px, pensée pour des formulaires) : un visualiseur
+// PDF a besoin de toute la place disponible.
+function PdfViewerModal({title,url,onClose,onDownload}){
+  return <div className="modal-overlay" onClick={onClose}>
+    <div className="modal" style={{maxWidth:"92vw",width:"92vw",height:"90vh",maxHeight:"90vh",display:"flex",flexDirection:"column",padding:16}} onClick={e=>e.stopPropagation()}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10,flexShrink:0}}>
+        <h3 style={{margin:0,color:"var(--navy)",fontSize:16}}>{title}</h3>
+        <div style={{display:"flex",gap:10,alignItems:"center"}}>
+          {onDownload && <button className="btn-outline" style={{padding:"6px 14px",fontSize:12.5}} onClick={onDownload}>Télécharger</button>}
+          <button className="close-x" onClick={onClose}>×</button>
+        </div>
+      </div>
+      <iframe src={url} title={title} style={{flex:1,width:"100%",border:"1px solid var(--border)",borderRadius:8,background:"#fff"}}/>
+    </div>
+  </div>;
+}
+
 function KPI({label,value,sub,subClass}){
   return <div className="card">
     <div className="kpi-label">{label}</div>
@@ -947,6 +966,31 @@ function RegulatoryTextPage({text,canEdit,onBack,onTextUpdated}){
   const [editingArticle,setEditingArticle] = useState(null);
   const [obligationArticleIds,setObligationArticleIds] = useState(null); // null = fermé, [] ou [id,...] = ouvert
   const [current,setCurrent] = useState(text);
+  const [pdfPreview,setPdfPreview] = useState(null); // null, {loading:true}, {url} ou {error}
+  const pdfPreviewUrlRef = useRef(null);
+
+  // Révoque l'URL blob de l'aperçu PDF si le composant est démonté pendant
+  // qu'un aperçu est ouvert (ex: clic sur "Retour" sans fermer l'aperçu),
+  // pour ne pas fuiter la mémoire allouée par createObjectURL.
+  useEffect(()=>{
+    return ()=>{ if(pdfPreviewUrlRef.current) window.URL.revokeObjectURL(pdfPreviewUrlRef.current); };
+  },[]);
+
+  async function openPdfPreview(){
+    setPdfPreview({loading:true});
+    try{
+      const url = await viewApiFileBlob("/regulatory-pack/"+current.id+"/attachment/download");
+      pdfPreviewUrlRef.current = url;
+      setPdfPreview({url});
+    }catch(e){
+      setPdfPreview(null);
+      alert("Aperçu du PDF impossible : "+e.message);
+    }
+  }
+  function closePdfPreview(){
+    if(pdfPreviewUrlRef.current){ window.URL.revokeObjectURL(pdfPreviewUrlRef.current); pdfPreviewUrlRef.current = null; }
+    setPdfPreview(null);
+  }
 
   useEffect(()=>{
     let cancelled = false;
@@ -1011,6 +1055,13 @@ function RegulatoryTextPage({text,canEdit,onBack,onTextUpdated}){
         {current.pdf_disponible && <button
           className="btn-outline"
           style={{marginTop:10,width:"100%"}}
+          disabled={pdfPreview && pdfPreview.loading}
+          onClick={openPdfPreview}
+        >👁 {pdfPreview && pdfPreview.loading ? "Chargement…" : "Voir le PDF source"}</button>}
+
+        {current.pdf_disponible && <button
+          className="btn-outline"
+          style={{marginTop:8,width:"100%"}}
           onClick={()=>downloadApiFile("/regulatory-pack/"+current.id+"/attachment/download", (current.source_fichier||current.reference+".pdf")).catch(e=>alert("Téléchargement impossible : "+e.message))}
         >📄 Télécharger le PDF source</button>}
 
@@ -1025,6 +1076,13 @@ function RegulatoryTextPage({text,canEdit,onBack,onTextUpdated}){
     </Modal>}
 
     {obligationArticleIds!==null && <ObligationFromSourceModal text={current} articles={articles} preselectedIds={obligationArticleIds} onClose={()=>setObligationArticleIds(null)} onCreated={()=>{}}/>}
+
+    {pdfPreview && pdfPreview.url && <PdfViewerModal
+      title={current.source_fichier||current.reference}
+      url={pdfPreview.url}
+      onClose={closePdfPreview}
+      onDownload={()=>downloadApiFile("/regulatory-pack/"+current.id+"/attachment/download", (current.source_fichier||current.reference+".pdf")).catch(e=>alert("Téléchargement impossible : "+e.message))}
+    />}
   </div>;
 }
 
@@ -2065,6 +2123,26 @@ async function downloadApiFile(path, filename){
   a.href = url; a.download = filename;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>window.URL.revokeObjectURL(url), 2000);
+}
+
+// Même principe que downloadApiFile (l'API exige l'en-tête Authorization,
+// donc un simple <a href>/<iframe src> direct ne suffit pas), mais ne
+// déclenche aucun téléchargement : renvoie une URL blob affichable dans un
+// <iframe>, pour un aperçu dans l'outil (demande du 16/12/2026 : « voir le
+// fichier pdf joint dans l'outil sans forcément le télécharger »). L'appelant
+// est responsable de révoquer l'URL (window.URL.revokeObjectURL) une fois
+// l'aperçu fermé.
+async function viewApiFileBlob(path){
+  const token = getToken();
+  const headers = token ? {Authorization:"Bearer "+token} : {};
+  const res = await fetch(API_BASE+path, {headers});
+  if(!res.ok){
+    let detail = res.statusText;
+    try{ const j = await res.json(); detail = j.detail || detail; }catch(e){}
+    throw new Error(detail);
+  }
+  const blob = await res.blob();
+  return window.URL.createObjectURL(blob);
 }
 
 function ExportButtons({basePath, baseFilename, params}){
