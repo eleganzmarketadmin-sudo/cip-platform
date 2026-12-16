@@ -1824,23 +1824,9 @@ function NewRegulatoryReportModal({onClose,onCreated}){
   </Modal>;
 }
 
-function Reglementaire({initialOpenTextId,onInitialOpenTextConsumed}){
-  // Un identifiant de texte peut être transmis dès le montage (ex: clic sur
-  // une instruction déjà rapprochée depuis « 05 — Documentation
-  // réglementaire », demande du 16/12/2026 : « cliquer sur une instruction
-  // [...] doit donner la même présentation que dans Pack réglementaire RDC »)
-  // — ce composant est entièrement remonté à chaque retour sur cet onglet
-  // (voir App(), `pages` est recréé à chaque rendu), donc lire la prop une
-  // seule fois à l'initialisation des états suffit, pas besoin d'effet.
-  const [tab,setTab] = useState(initialOpenTextId ? "pack" : "registre");
-  const [openTextId,setOpenTextId] = useState(initialOpenTextId || null);
-
-  useEffect(()=>{
-    // Prévient le parent (App) que la navigation a été consommée, pour qu'un
-    // futur retour « normal » sur cet onglet (depuis la barre latérale) ne
-    // rouvre pas le même texte indéfiniment.
-    if(initialOpenTextId && onInitialOpenTextConsumed) onInitialOpenTextConsumed();
-  }, []);
+function Reglementaire(){
+  const [tab,setTab] = useState("registre");
+  const [openTextId,setOpenTextId] = useState(null);
 
   function viewSource(textId){
     setOpenTextId(textId);
@@ -2295,50 +2281,87 @@ const DOCREF_PERIMETRE_TO_DIRECTION = {
   "Pilotage transversal": "Administration",
 };
 
-function DocReferenceDetailModal({item,canEdit,onClose,onSaved,onOpenRegulatoryText}){
+// Présentation plein écran (« comme un site »), à la place d'un modal — même
+// habillage (.doc-page/.doc-hero/.doc-grid) que RegulatoryTextPage, pour que
+// cliquer sur une instruction dans « 05 — Documentation réglementaire » donne
+// la même présentation que dans « Pack réglementaire RDC » (demande du
+// 16/12/2026). Pour un document déjà rapproché d'un texte du pack
+// (regulatory_text_id), le vrai RegulatoryTextPage est rendu directement par
+// l'appelant (BibliothequeReglementaireTab) — cette page-ci sert au suivi de
+// collecte lui-même, et à proposer un accès direct à cette présentation
+// complète quand elle existe.
+function DocReferenceItemPage({item,canEdit,onBack,onSaved,onOpenRegulatoryText}){
+  const [current,setCurrent] = useState(item);
   const [editing,setEditing] = useState(false);
   const [showObligation,setShowObligation] = useState(false);
-  return <Modal title={item.code+" — "+item.referentiel_document} onClose={onClose}>
-    <div style={{display:"flex",gap:8,marginBottom:10,flexWrap:"wrap"}}>
-      <PorteeBadge portee={item.portee}/>
-      <PrioriteBadge priorite={item.priorite}/>
-      <StatutCollecteBadge statut={item.statut_collecte}/>
-      {item.modifie_manuellement && <span className="badge b-navy">Corrigé manuellement</span>}
+
+  function handleSaved(updated){
+    setCurrent(updated);
+    setEditing(false);
+    onSaved(updated);
+  }
+
+  return <div className="doc-page">
+    <button className="btn-outline doc-back" onClick={onBack}>← Retour à la bibliothèque réglementaire</button>
+
+    <div className="doc-hero">
+      <div className="doc-ref">{current.code}</div>
+      <h2>{current.referentiel_document}</h2>
+      <div className="doc-badges">
+        <PorteeBadge portee={current.portee}/>
+        <PrioriteBadge priorite={current.priorite}/>
+        <StatutCollecteBadge statut={current.statut_collecte}/>
+        {current.modifie_manuellement && <span className="badge b-navy">Corrigé manuellement</span>}
+      </div>
     </div>
-    {item.regulatory_text_id!=null && onOpenRegulatoryText && <button
-      className="btn-outline"
-      style={{width:"100%",marginBottom:12}}
-      onClick={()=>{ onClose(); onOpenRegulatoryText(item.regulatory_text_id); }}
-    >📖 Voir la présentation complète (Pack réglementaire RDC) ↗</button>}
-    <div className="kv"><span className="k">Périmètre</span><span>{item.perimetre}</span></div>
-    <div className="kv"><span className="k">Domaine / cellule</span><span>{item.domaine_cellule}</span></div>
-    <div className="kv"><span className="k">Nature</span><span>{item.nature}</span></div>
-    <div className="kv"><span className="k">Référence / identifiant</span><span className="wrap-cell" style={{maxWidth:260,textAlign:"right"}}>{item.reference_identifiant||"—"}</span></div>
-    <div className="kv"><span className="k">Autorité / propriétaire</span><span>{item.autorite_proprietaire||"—"}</span></div>
-    <div className="kv"><span className="k">Utilisation prévue dans CIP</span><span className="wrap-cell" style={{maxWidth:260,textAlign:"right"}}>{item.utilisation_cip||"—"}</span></div>
-    {item.verification_reserve && <div style={{background:"var(--amber-bg)",color:"#8A6400",fontSize:12.3,padding:"8px 10px",borderRadius:7,margin:"10px 0"}}>⚠ {item.verification_reserve}</div>}
-    {item.lien_source && <div style={{marginBottom:8}}><a href={item.lien_source} target="_blank" rel="noopener noreferrer" style={{fontSize:12,color:"var(--orange)",fontWeight:700}}>Voir la source / le catalogue officiel ↗</a></div>}
-    <div className="kv"><span className="k">Responsable désigné</span><span>{item.responsable_designe||"—"}</span></div>
-    <div className="kv"><span className="k">Date de validation</span><span>{item.date_validation||"—"}</span></div>
-    <div className="kv"><span className="k">Emplacement / observations</span><span className="wrap-cell" style={{maxWidth:260,textAlign:"right"}}>{item.emplacement_observations||"—"}</span></div>
 
-    <button className="btn-outline" style={{marginTop:12,width:"100%"}} onClick={()=>setShowObligation(true)}>+ Créer une obligation à partir de ce document</button>
-    {canEdit && !editing && <button className="btn-outline" style={{marginTop:8,width:"100%"}} onClick={()=>setEditing(true)}>Mettre à jour la collecte</button>}
-    {editing && <div style={{marginTop:12}}><DocReferenceEditForm item={item} onSave={(u)=>{onSaved(u);setEditing(false);}} onCancel={()=>setEditing(false)}/></div>}
+    {current.verification_reserve && <div style={{background:"var(--amber-bg)",color:"#8A6400",fontSize:12.5,padding:"10px 12px",borderRadius:8,marginBottom:16}}>⚠ {current.verification_reserve}</div>}
 
-    <AttachmentsSection itemId={item.id} canEdit={canEdit}/>
+    {current.regulatory_text_id!=null && onOpenRegulatoryText && <div className="card" style={{marginBottom:16,background:"#FFF7EC",border:"1px solid #F0DBA8"}}>
+      <div style={{fontSize:13,color:"#8A6400",marginBottom:8}}>📖 Ce document a été effectivement collecté et identifié dans le Pack réglementaire RDC — sa présentation complète (résumé, articles, PDF source) y est disponible.</div>
+      <button className="btn-outline" onClick={()=>onOpenRegulatoryText(current.regulatory_text_id)}>Voir la présentation complète ↗</button>
+    </div>}
+
+    <div className="doc-grid">
+      <div>
+        <div className="card" style={{marginBottom:16}}>
+          <div className="section-title">Informations</div>
+          <div className="kv"><span className="k">Périmètre</span><span>{current.perimetre}</span></div>
+          <div className="kv"><span className="k">Domaine / cellule</span><span>{current.domaine_cellule}</span></div>
+          <div className="kv"><span className="k">Nature</span><span>{current.nature}</span></div>
+          <div className="kv"><span className="k">Référence / identifiant</span><span className="wrap-cell" style={{maxWidth:260,textAlign:"right"}}>{current.reference_identifiant||"—"}</span></div>
+          <div className="kv"><span className="k">Autorité / propriétaire</span><span>{current.autorite_proprietaire||"—"}</span></div>
+          <div className="kv"><span className="k">Utilisation prévue dans CIP</span><span className="wrap-cell" style={{maxWidth:260,textAlign:"right"}}>{current.utilisation_cip||"—"}</span></div>
+          {current.lien_source && <div style={{marginTop:10}}><a href={current.lien_source} target="_blank" rel="noopener noreferrer" style={{fontSize:12,color:"var(--orange)",fontWeight:700}}>Voir la source / le catalogue officiel ↗</a></div>}
+        </div>
+
+        <AttachmentsSection itemId={current.id} canEdit={canEdit}/>
+      </div>
+
+      <div className="card">
+        <div className="section-title">Suivi de collecte</div>
+        <div className="kv"><span className="k">Statut de collecte</span><span><StatutCollecteBadge statut={current.statut_collecte}/></span></div>
+        <div className="kv"><span className="k">Responsable désigné</span><span>{current.responsable_designe||"—"}</span></div>
+        <div className="kv"><span className="k">Date de validation</span><span>{current.date_validation||"—"}</span></div>
+        <div className="kv"><span className="k">Emplacement / observations</span><span className="wrap-cell" style={{maxWidth:220,textAlign:"right"}}>{current.emplacement_observations||"—"}</span></div>
+
+        <button className="btn" style={{marginTop:14,width:"100%"}} onClick={()=>setShowObligation(true)}>+ Créer une obligation à partir de ce document</button>
+        {canEdit && !editing && <button className="btn-outline" style={{marginTop:8,width:"100%"}} onClick={()=>setEditing(true)}>Mettre à jour la collecte</button>}
+        {editing && <div style={{marginTop:12}}><DocReferenceEditForm item={current} onSave={handleSaved} onCancel={()=>setEditing(false)}/></div>}
+      </div>
+    </div>
 
     {showObligation && <NewObligationModal
       onClose={()=>setShowObligation(false)}
       onCreated={()=>setShowObligation(false)}
       initial={{
-        texte: item.referentiel_document,
-        autorite: item.autorite_proprietaire || "BCC",
-        article: item.reference_identifiant || "",
-        direction: DOCREF_PERIMETRE_TO_DIRECTION[item.perimetre] || "Conformité réglementaire",
+        texte: current.referentiel_document,
+        autorite: current.autorite_proprietaire || "BCC",
+        article: current.reference_identifiant || "",
+        direction: DOCREF_PERIMETRE_TO_DIRECTION[current.perimetre] || "Conformité réglementaire",
       }}
     />}
-  </Modal>;
+  </div>;
 }
 
 const DOCREF_PERIMETRES_CONNUS = ["LBC-FTP","Conformité réglementaire","KYC et Éthique","Pilotage transversal"];
@@ -2433,7 +2456,7 @@ function AddDocReferenceModal({paysConnus,paysDefaut,onClose,onCreated}){
   </Modal>;
 }
 
-function BibliothequeReglementaireTab({onOpenRegulatoryText}){
+function BibliothequeReglementaireTab(){
   const user = React.useContext(UserContext);
   const canEdit = canEditDocReference(user);
   const [pays,setPays] = useState([]);
@@ -2444,6 +2467,28 @@ function BibliothequeReglementaireTab({onOpenRegulatoryText}){
   const [loading,setLoading] = useState(true);
   const [err,setErr] = useState(null);
   const [sel,setSel] = useState(null);
+  // Demande du 16/12/2026 : cliquer sur une instruction doit donner la même
+  // présentation plein écran (« comme un site ») que dans le Pack
+  // réglementaire RDC, pas un modal — selText affiche directement
+  // RegulatoryTextPage (le texte déjà collecté) à la place de la liste,
+  // exactement comme le fait RegulatoryPackTab ; selItem affiche la nouvelle
+  // DocReferenceItemPage, en plein écran elle aussi, pour tout document pas
+  // encore rapproché d'un texte du pack (rien de plus riche à montrer dans ce
+  // cas, mais la présentation reste celle d'une page, pas d'une pop-up).
+  const [selText,setSelText] = useState(null);
+  const [packTextes,setPackTextes] = useState([]);
+  useEffect(()=>{ apiFetch("/regulatory-pack").then(setPackTextes).catch(()=>{}); }, []);
+  function openLinkedText(textId){
+    const found = packTextes.find(t=>t.id===textId);
+    if(found){ setSelText(found); return; }
+    // Pas encore chargé (ou chargement initial pas terminé) : on recharge
+    // explicitement plutôt que d'afficher un texte introuvable.
+    apiFetch("/regulatory-pack").then(list=>{
+      setPackTextes(list);
+      const f = list.find(t=>t.id===textId);
+      if(f) setSelText(f); else alert("Texte introuvable dans le pack réglementaire.");
+    }).catch(e=>alert("Chargement du pack réglementaire impossible : "+e.message));
+  }
   const [showAdd,setShowAdd] = useState(false);
   const [colFilters,setColFilters] = useState({code:"",document:"",portee:"",priorite:"",statut:"",responsable:""});
   function setColFilter(key,value){ setColFilters(f=>({...f,[key]:value})); }
@@ -2500,6 +2545,24 @@ function BibliothequeReglementaireTab({onOpenRegulatoryText}){
   const sorted = sortRows(filtered, sortKey, sortDir, (row,key)=>DOCREF_ACCESSORS[key](row));
 
   const PAYS_LABELS = {RDC:"République démocratique du Congo (RDC)"};
+
+  if(selText){
+    return <RegulatoryTextPage
+      text={selText}
+      canEdit={canEditRegulatory(user)}
+      onBack={()=>setSelText(null)}
+      onTextUpdated={(u)=>{ setPackTextes(packTextes.map(t=>t.id===u.id?u:t)); setSelText(u); }}
+    />;
+  }
+  if(sel){
+    return <DocReferenceItemPage
+      item={sel}
+      canEdit={canEdit}
+      onBack={()=>setSel(null)}
+      onSaved={handleSaved}
+      onOpenRegulatoryText={openLinkedText}
+    />;
+  }
 
   return <div>
     <div className="toolbar">
@@ -2593,7 +2656,7 @@ function BibliothequeReglementaireTab({onOpenRegulatoryText}){
           <tbody>
             {sorted.map(i=>{
               const linked = i.regulatory_text_id!=null;
-              return <tr key={i.id} style={{cursor:"pointer"}} onClick={()=>linked ? onOpenRegulatoryText(i.regulatory_text_id) : setSel(i)}>
+              return <tr key={i.id} style={{cursor:"pointer"}} onClick={()=>linked ? openLinkedText(i.regulatory_text_id) : setSel(i)}>
                 <td style={{fontWeight:700,whiteSpace:"nowrap"}}>{i.code}</td>
                 <td>
                   <ClampedText text={i.referentiel_document} maxWidth={320}/>
@@ -2620,14 +2683,13 @@ function BibliothequeReglementaireTab({onOpenRegulatoryText}){
       </div>
     </div>}
 
-    {sel && <DocReferenceDetailModal item={sel} canEdit={canEdit} onClose={()=>setSel(null)} onSaved={handleSaved} onOpenRegulatoryText={onOpenRegulatoryText}/>}
     {showAdd && <AddDocReferenceModal paysConnus={pays} paysDefaut={selectedPays} onClose={()=>setShowAdd(false)} onCreated={handleCreated}/>}
   </div>;
 }
 
 /* ============================= PAGE : DOCUMENTATION ============================= */
 
-function Documentation({onOpenRegulatoryText}){
+function Documentation(){
   const [tab,setTab] = useState("biblio");
   // Fusion du 15/12/2026 : les anciens onglets « Bibliothèque réglementaire »
   // (statique, données de démonstration) et « Référentiel documentaire par
@@ -2639,7 +2701,7 @@ function Documentation({onOpenRegulatoryText}){
     <h1 className="page-title">05 — Documentation réglementaire</h1>
     <p className="page-desc">Mémoire réglementaire et institutionnelle de la banque : lois, instructions, politiques, procédures et correspondances.</p>
     <Tabs tabs={tabs} active={tab} onChange={setTab}/>
-    {tab==="biblio" && <BibliothequeReglementaireTab onOpenRegulatoryText={onOpenRegulatoryText}/>}
+    {tab==="biblio" && <BibliothequeReglementaireTab/>}
     {tab==="ocr" && <div>
       <StatusBanner level="planned"/>
       <div className="card">
@@ -3011,21 +3073,9 @@ function initials(name){
 
 function App({user,onLogout}){
   const [active,setActive] = useState("pilotage");
-  // Navigation croisée entre sections (demande du 16/12/2026 : cliquer sur une
-  // instruction déjà rapprochée dans « 05 — Documentation réglementaire » doit
-  // ouvrir sa présentation complète dans l'onglet « Pack réglementaire RDC »
-  // de « 03 — Conformité réglementaire », pas juste changer d'onglet au sein
-  // d'une même page comme le fait déjà onViewSource en interne à Reglementaire.
-  const [pendingRegText,setPendingRegText] = useState(null);
-  function openRegulatoryText(textId){
-    setPendingRegText(textId);
-    setActive("reglementaire");
-  }
   const pages = {
-    pilotage:<Pilotage/>, lbcftp:<LbcFtp/>,
-    reglementaire:<Reglementaire initialOpenTextId={pendingRegText} onInitialOpenTextConsumed={()=>setPendingRegText(null)}/>,
-    kyc:<Kyc/>,
-    doc:<Documentation onOpenRegulatoryText={openRegulatoryText}/>, copilot:<Copilot/>, controles:<Controles/>, academy:<Academy/>,
+    pilotage:<Pilotage/>, lbcftp:<LbcFtp/>, reglementaire:<Reglementaire/>, kyc:<Kyc/>,
+    doc:<Documentation/>, copilot:<Copilot/>, controles:<Controles/>, academy:<Academy/>,
     rapports:<Rapports/>, espace:<MonEspace/>, admin:<Administration/>,
   };
   const currentLabel = MENUS.find(m=>m.id===active).label;
