@@ -748,6 +748,16 @@ function QualiteBadge({q}){
   return <span className="badge b-green">OK</span>;
 }
 
+// Libellé d'une section extraite — le découpage automatique (app/ingestion.py)
+// s'adapte à la structure réellement détectée (article, à défaut chapitre,
+// à défaut page), donc l'étiquette affichée doit suivre : "Art. 12" pour un
+// article, "Chap. II" pour un chapitre/section, "Page 3" tel quel sinon.
+function sectionLabel(article){
+  if(article.kind==="chapitre") return "Chap. "+article.numero;
+  if(article.kind==="page") return article.numero;
+  return "Art. "+article.numero;
+}
+
 function PackOrigineBadge({pack}){
   return pack===PACK_BCC_REEL
     ? <span className="badge b-navy">Corpus réel (105 PDF)</span>
@@ -855,7 +865,7 @@ function ArticleCard({article,canEdit,onEdit,onCreateObligation}){
   return <div className="article-card">
     <div className="article-head">
       <div>
-        <span className="article-num">Art. {article.numero}</span>
+        <span className="article-num">{sectionLabel(article)}</span>
         {article.titre_section && <div className="article-title">{article.titre_section}</div>}
       </div>
       <div className="article-badges">
@@ -1826,12 +1836,89 @@ function NewRegulatoryReportModal({onClose,onCreated}){
 // Demande du 16/12/2026 : « développer dans le détail » ce sous-menu —
 // jusque-là un tableau de démonstration codé en dur (REGWATCH_SEED, migré en
 // base le même jour — voir api/app/seed.py).
+//
+// Compléments du 16/12/2026 :
+// 1. Saisie manuelle des textes produits ou à venir (beaucoup d'institutions
+//    n'ont pas d'infrastructure de veille automatisée) — déjà possible via
+//    « + Nouvelle entrée », complétée ci-dessous par la possibilité de
+//    scanner/joindre directement le document.
+// 2. Joindre/scanner le document : l'outil extrait automatiquement le
+//    contenu, un extrait (jamais un résumé interprété) et le regroupe par
+//    article, à défaut par chapitre, à défaut par page, selon la structure
+//    réellement détectée (même pipeline que le Pack réglementaire RDC et la
+//    bibliothèque documentaire — voir app/ingestion.py).
+// 3. Départements/directions concernés (actuellement ou à l'entrée en
+//    vigueur du texte) — liste courante + ajout libre, propre à chaque
+//    institution.
+
+// Liste courante de départements/directions d'une banque — point de départ
+// proposé, mais jamais figé : le champ libre ci-dessous permet d'ajouter
+// n'importe quel département propre à l'institution, qui reste alors
+// disponible pour les entrées suivantes de cette session.
+const BANK_DEPARTMENTS_DEFAUT = [
+  "LBC/FTP", "Conformité réglementaire", "KYC & Éthique", "Risques",
+  "Juridique", "Direction des Opérations", "Finance / Trésorerie",
+  "Systèmes d'information / IT", "Commercial / Réseau d'agences",
+  "Ressources humaines", "Audit interne", "Direction générale",
+];
+
+function splitDepartements(value){
+  return (value||"").split("|").map(s=>s.trim()).filter(Boolean);
+}
+
+function DepartmentsMultiSelect({value,onChange}){
+  const selected = splitDepartements(value);
+  const [autre,setAutre] = useState("");
+  const [options,setOptions] = useState(BANK_DEPARTMENTS_DEFAUT);
+
+  function toggle(dep){
+    const next = selected.includes(dep) ? selected.filter(d=>d!==dep) : [...selected, dep];
+    onChange(next.join(" | "));
+  }
+  function addAutre(){
+    const v = autre.trim();
+    if(!v) return;
+    if(!options.includes(v)) setOptions([...options, v]);
+    if(!selected.includes(v)) onChange([...selected, v].join(" | "));
+    setAutre("");
+  }
+
+  const extraSelected = selected.filter(d=>!options.includes(d));
+
+  return <div>
+    <div style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:8}}>
+      {[...options, ...extraSelected].map(dep=>(
+        <label key={dep} style={{display:"flex",alignItems:"center",gap:4,fontSize:11.5,background:selected.includes(dep)?"#EAF1FB":"#F7F9FC",borderRadius:14,padding:"4px 9px",cursor:"pointer",border:selected.includes(dep)?"1px solid var(--orange)":"1px solid transparent"}}>
+          <input type="checkbox" checked={selected.includes(dep)} onChange={()=>toggle(dep)} style={{margin:0}}/>
+          {dep}
+        </label>
+      ))}
+    </div>
+    <div style={{display:"flex",gap:6}}>
+      <input type="text" value={autre} onChange={e=>setAutre(e.target.value)} placeholder="Autre département/direction propre à l'institution…" style={{flex:1}}/>
+      <button type="button" className="btn-outline" style={{padding:"4px 10px",fontSize:12}} onClick={addAutre}>+ Ajouter</button>
+    </div>
+  </div>;
+}
+
+function DepartmentChips({value,maxShown}){
+  const list = splitDepartements(value);
+  if(list.length===0) return <span style={{color:"var(--muted)",fontSize:12}}>—</span>;
+  const max = maxShown||list.length;
+  const shown = list.slice(0, max);
+  const rest = list.length - shown.length;
+  return <div style={{display:"flex",flexWrap:"wrap",gap:4}}>
+    {shown.map(d=> <span key={d} className="badge b-gray" style={{fontSize:10.5}}>{d}</span>)}
+    {rest>0 && <span className="badge b-gray" style={{fontSize:10.5}}>+{rest}</span>}
+  </div>;
+}
 
 function RegulatoryWatchEditForm({item,onSave,onCancel}){
   const [form,setForm] = useState({
     date: item.date, source: item.source, titre: item.titre, impact: item.impact,
     lien: item.lien||"", verifie: item.verifie, statut_suivi: item.statut_suivi,
     responsable_suivi: item.responsable_suivi||"", commentaire: item.commentaire||"",
+    departements_concernes: item.departements_concernes||"",
   });
   const [busy,setBusy] = useState(false);
   const [err,setErr] = useState(null);
@@ -1858,6 +1945,9 @@ function RegulatoryWatchEditForm({item,onSave,onCancel}){
     </div>
     <div className="field"><label>Responsable du suivi</label><input type="text" value={form.responsable_suivi} onChange={e=>setForm({...form,responsable_suivi:e.target.value})}/></div>
     <div className="field"><label>Commentaire</label><textarea rows={2} value={form.commentaire} onChange={e=>setForm({...form,commentaire:e.target.value})}/></div>
+    <div className="field"><label>Départements / directions concernés (actuellement, ou dès l'entrée en vigueur du texte)</label>
+      <DepartmentsMultiSelect value={form.departements_concernes} onChange={v=>setForm({...form,departements_concernes:v})}/>
+    </div>
     <div className="field" style={{display:"flex",alignItems:"center",gap:8}}>
       <input type="checkbox" id="watch-verifie" checked={form.verifie} onChange={e=>setForm({...form,verifie:e.target.checked})}/>
       <label htmlFor="watch-verifie" style={{margin:0}}>Vérifié juridiquement sur source primaire</label>
@@ -1869,33 +1959,168 @@ function RegulatoryWatchEditForm({item,onSave,onCancel}){
   </div>;
 }
 
+function WatchDecoupageLabel({type_decoupage}){
+  if(type_decoupage==="article") return "article(s)";
+  if(type_decoupage==="chapitre") return "chapitre(s)/section(s)";
+  if(type_decoupage==="page") return "page(s)";
+  return "section(s)";
+}
+
+// Contenu extrait d'un PDF joint à une entrée de veille — même principe que
+// la section « Contenu réglementaire extrait » de la bibliothèque
+// documentaire (DocReferenceItemPage), réutilisée ici sous forme de modal
+// plutôt que de page plein écran (plus légère pour une simple entrée de
+// veille, qui n'a pas la même vocation de catalogue que la bibliothèque).
 function RegulatoryWatchDetailModal({item,canEdit,onClose,onSaved}){
+  const [current,setCurrent] = useState(item);
   const [editing,setEditing] = useState(false);
-  return <Modal title={item.source+" — "+item.date} onClose={onClose}>
+  const [articles,setArticles] = useState([]);
+  const [loadingArticles,setLoadingArticles] = useState(true);
+  const [editingArticle,setEditingArticle] = useState(null);
+  const [pdfPreview,setPdfPreview] = useState(null);
+  const pdfPreviewUrlRef = useRef(null);
+
+  useEffect(()=>{
+    return ()=>{ if(pdfPreviewUrlRef.current) window.URL.revokeObjectURL(pdfPreviewUrlRef.current); };
+  },[]);
+
+  function loadArticles(itemId){
+    setLoadingArticles(true);
+    apiFetch("/regulatory-watch-articles?regulatory_watch_item_id="+itemId)
+      .then(setArticles).catch(()=>{}).finally(()=>setLoadingArticles(false));
+  }
+  useEffect(()=>{ loadArticles(current.id); }, [current.id]);
+
+  async function openPdfPreview(){
+    setPdfPreview({loading:true});
+    try{
+      const url = await viewApiFileBlob("/regulatory-watch/attachments/"+current.source_extraction_attachment_id+"/download");
+      pdfPreviewUrlRef.current = url;
+      setPdfPreview({url});
+    }catch(e){
+      setPdfPreview(null);
+      alert("Aperçu du PDF impossible : "+e.message);
+    }
+  }
+  function closePdfPreview(){
+    if(pdfPreviewUrlRef.current){ window.URL.revokeObjectURL(pdfPreviewUrlRef.current); pdfPreviewUrlRef.current = null; }
+    setPdfPreview(null);
+  }
+
+  function handleAttachmentsChanged(){
+    apiFetch("/regulatory-watch/"+current.id).then(updated=>{
+      setCurrent(updated);
+      onSaved(updated);
+      loadArticles(updated.id);
+    }).catch(()=>{});
+  }
+
+  function handleArticleSaved(updated){
+    setArticles(articles.map(a=>a.id===updated.id?updated:a));
+    setEditingArticle(null);
+  }
+
+  return <Modal title={current.source+" — "+current.date} onClose={onClose}>
     <div style={{display:"flex",gap:8,marginBottom:10,flexWrap:"wrap"}}>
-      <Badge>{item.source}</Badge>
-      {item.verifie ? <span className="badge b-green">Vérifié juridiquement</span> : <span className="badge b-amber">Non vérifié juridiquement</span>}
-      <span className="badge b-navy">{item.statut_suivi}</span>
+      <Badge>{current.source}</Badge>
+      {current.verifie ? <span className="badge b-green">Vérifié juridiquement</span> : <span className="badge b-amber">Non vérifié juridiquement</span>}
+      <span className="badge b-navy">{current.statut_suivi}</span>
     </div>
-    <p style={{fontSize:13,lineHeight:1.6,margin:"0 0 10px"}}>{item.titre}</p>
-    <div className="kv"><span className="k">Impact préliminaire</span><span className="wrap-cell" style={{maxWidth:260,textAlign:"right"}}>{item.impact}</span></div>
-    {item.lien && <div style={{margin:"8px 0"}}><a href={item.lien} target="_blank" rel="noopener noreferrer" style={{fontSize:12,color:"var(--orange)",fontWeight:700}}>Source ↗</a></div>}
-    <div className="kv"><span className="k">Responsable du suivi</span><span>{item.responsable_suivi||"—"}</span></div>
-    {item.commentaire && <div className="kv"><span className="k">Commentaire</span><span className="wrap-cell" style={{maxWidth:260,textAlign:"right"}}>{item.commentaire}</span></div>}
+    <p style={{fontSize:13,lineHeight:1.6,margin:"0 0 10px"}}>{current.titre || <span style={{color:"var(--muted)"}}>(titre à compléter — voir contenu extrait ci-dessous)</span>}</p>
+    <div className="kv"><span className="k">Impact préliminaire</span><span className="wrap-cell" style={{maxWidth:260,textAlign:"right"}}>{current.impact || "—"}</span></div>
+    {current.lien && <div style={{margin:"8px 0"}}><a href={current.lien} target="_blank" rel="noopener noreferrer" style={{fontSize:12,color:"var(--orange)",fontWeight:700}}>Source ↗</a></div>}
+    <div className="kv"><span className="k">Responsable du suivi</span><span>{current.responsable_suivi||"—"}</span></div>
+    {current.commentaire && <div className="kv"><span className="k">Commentaire</span><span className="wrap-cell" style={{maxWidth:260,textAlign:"right"}}>{current.commentaire}</span></div>}
+    <div className="kv" style={{alignItems:"flex-start"}}><span className="k">Départements / directions concernés</span><span style={{maxWidth:260}}><DepartmentChips value={current.departements_concernes}/></span></div>
+
+    <div style={{marginTop:14,borderTop:"1px solid var(--border)",paddingTop:12}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8,flexWrap:"wrap",gap:8}}>
+        <div style={{fontSize:12.5,fontWeight:700,color:"var(--navy)"}}>Contenu extrait</div>
+        {current.qualite_extraction!=="non_extrait" && <QualiteBadge q={current.qualite_extraction}/>}
+      </div>
+
+      {current.qualite_extraction==="non_extrait" && <div style={{fontSize:12.3,color:"var(--muted)"}}>Aucun document n'a encore été joint. Scannez ou joignez le PDF du texte ci-dessous — la plateforme en extraira automatiquement le contenu, un extrait et le découpage par article, chapitre ou page selon sa structure.</div>}
+
+      {current.qualite_extraction==="echec_extraction" && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.3,padding:"7px 9px",borderRadius:7}}>⚠ L'extraction automatique a échoué (scan de mauvaise qualité ou document protégé). Consultez le PDF joint directement ci-dessous.</div>}
+
+      {(current.qualite_extraction==="ok" || current.qualite_extraction==="ocr_faible") && <div>
+        {current.qualite_extraction==="ocr_faible" && <div style={{background:"var(--amber-bg)",color:"#8A6400",fontSize:12,padding:"6px 9px",borderRadius:7,marginBottom:8}}>⚠ Qualité d'extraction faible — à vérifier par rapport au PDF source.</div>}
+
+        {current.resume_auto && <div style={{background:"#F7F9FC",borderRadius:7,padding:"8px 10px",marginBottom:10}}>
+          <div style={{fontSize:11,fontWeight:700,color:"var(--muted)",marginBottom:3}}>EXTRAIT AUTOMATIQUE (début du texte — non reformulé, à vérifier)</div>
+          <div style={{fontSize:12.3,lineHeight:1.5}}>{current.resume_auto}</div>
+        </div>}
+
+        {loadingArticles && <div style={{fontSize:12.3,color:"var(--muted)"}}>Chargement…</div>}
+
+        {!loadingArticles && articles.length>0 && <div>
+          <div style={{fontSize:12,fontWeight:700,color:"var(--navy)",marginBottom:6}}>{articles.length} <WatchDecoupageLabel type_decoupage={current.type_decoupage}/> détecté(s)</div>
+          {articles.map(a=> <DocRefArticleCard key={a.id} article={a} canEdit={canEdit} onEdit={setEditingArticle}/>)}
+        </div>}
+
+        {!loadingArticles && articles.length===0 && current.texte_integral_disponible && <div>
+          <div style={{fontSize:12.3,fontWeight:700,color:"var(--navy)",marginBottom:8}}>Texte intégral (aucune structure détectée)</div>
+          <div style={{maxHeight:300,overflowY:"auto",background:"#F7F9FC",borderRadius:7,padding:"10px 12px",fontSize:12.3,lineHeight:1.6,whiteSpace:"pre-wrap"}}>{current.texte_integral}</div>
+        </div>}
+      </div>}
+
+      {current.source_extraction_attachment_id!=null && <div style={{display:"flex",gap:8,marginTop:10,flexWrap:"wrap"}}>
+        <button className="btn-outline" style={{fontSize:12,padding:"4px 10px"}} disabled={pdfPreview && pdfPreview.loading} onClick={openPdfPreview}>👁 {pdfPreview && pdfPreview.loading ? "Chargement…" : "Voir le PDF"}</button>
+        <button className="btn-outline" style={{fontSize:12,padding:"4px 10px"}} onClick={()=>downloadApiFile("/regulatory-watch/attachments/"+current.source_extraction_attachment_id+"/download", "veille-"+current.id+".pdf").catch(e=>alert("Téléchargement impossible : "+e.message))}>📄 Télécharger</button>
+      </div>}
+
+      <AttachmentsSection itemId={current.id} canEdit={canEdit} basePath="/regulatory-watch" onChanged={handleAttachmentsChanged}/>
+    </div>
+
     {canEdit && !editing && <button className="btn-outline" style={{marginTop:12,width:"100%"}} onClick={()=>setEditing(true)}>Corriger / mettre à jour le suivi</button>}
-    {editing && <div style={{marginTop:12}}><RegulatoryWatchEditForm item={item} onSave={(u)=>{onSaved(u);setEditing(false);}} onCancel={()=>setEditing(false)}/></div>}
+    {editing && <div style={{marginTop:12}}><RegulatoryWatchEditForm item={current} onSave={(u)=>{setCurrent(u); onSaved(u);setEditing(false);}} onCancel={()=>setEditing(false)}/></div>}
+
+    {editingArticle && <Modal title={"Section "+editingArticle.numero} onClose={()=>setEditingArticle(null)}>
+      <DocRefArticleEditForm article={editingArticle} endpoint="/regulatory-watch-articles" onSave={handleArticleSaved} onCancel={()=>setEditingArticle(null)}/>
+    </Modal>}
+
+    {pdfPreview && pdfPreview.url && <PdfViewerModal
+      title={current.titre || current.source}
+      url={pdfPreview.url}
+      onClose={closePdfPreview}
+      onDownload={()=>downloadApiFile("/regulatory-watch/attachments/"+current.source_extraction_attachment_id+"/download", "veille-"+current.id+".pdf").catch(e=>alert("Téléchargement impossible : "+e.message))}
+    />}
   </Modal>;
 }
 
 function NewRegulatoryWatchModal({onClose,onCreated}){
-  const [form,setForm] = useState({date:"",source:"",titre:"",impact:"",lien:"",statut_suivi:"À analyser"});
+  const [form,setForm] = useState({date:todayISO(),source:"",titre:"",impact:"",lien:"",departements_concernes:""});
+  const [file,setFile] = useState(null);
   const [busy,setBusy] = useState(false);
   const [err,setErr] = useState(null);
+
+  // Beaucoup d'institutions n'ont pas d'infrastructure de veille automatisée
+  // (demande du 16/12/2026) : si un document est scanné/joint, le titre et
+  // l'impact ne sont plus obligatoires à la saisie — la plateforme extrait
+  // automatiquement le contenu et un extrait juste après la création, à
+  // compléter/valider ensuite par un responsable.
+  const canSubmit = form.date.trim() && form.source.trim() && (file || (form.titre.trim() && form.impact.trim()));
 
   async function submit(){
     setBusy(true); setErr(null);
     try{
-      const created = await apiFetch("/regulatory-watch", {method:"POST", body: JSON.stringify(form)});
+      const payload = {
+        ...form,
+        titre: form.titre.trim() || (file ? "(à compléter après extraction du document joint)" : form.titre),
+        impact: form.impact.trim() || (file ? "" : form.impact),
+      };
+      const created = await apiFetch("/regulatory-watch", {method:"POST", body: JSON.stringify(payload)});
+      if(file){
+        const fd = new FormData();
+        fd.append("fichier", file);
+        try{
+          await apiFetch("/regulatory-watch/"+created.id+"/attachments", {method:"POST", body: fd});
+        }catch(e){
+          // L'entrée est déjà créée — on prévient sans bloquer, le document
+          // pourra être rejoint depuis la fiche de l'entrée.
+          alert("L'entrée a été créée, mais l'envoi du document a échoué : "+e.message+". Vous pourrez le joindre à nouveau depuis la fiche.");
+        }
+      }
       onCreated(created);
     }catch(e){ setErr(e.message); } finally{ setBusy(false); }
   }
@@ -1904,10 +2129,20 @@ function NewRegulatoryWatchModal({onClose,onCreated}){
     {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>{err}</div>}
     <div className="field"><label>Date</label><input type="text" placeholder="ex. 2026-12-16 ou 2027-04-09 (à venir)" value={form.date} onChange={e=>setForm({...form,date:e.target.value})}/></div>
     <div className="field"><label>Source</label><input type="text" placeholder="BCC, CENAREF, Assemblée Nationale, GAFI/GABAC…" value={form.source} onChange={e=>setForm({...form,source:e.target.value})}/></div>
-    <div className="field"><label>Titre / objet</label><textarea rows={2} value={form.titre} onChange={e=>setForm({...form,titre:e.target.value})}/></div>
-    <div className="field"><label>Impact préliminaire</label><textarea rows={2} value={form.impact} onChange={e=>setForm({...form,impact:e.target.value})}/></div>
+
+    <div style={{background:"#F7F9FC",borderRadius:7,padding:10,marginBottom:10}}>
+      <div style={{fontSize:12,fontWeight:700,color:"var(--navy)",marginBottom:6}}>Scanner ou joindre le document (optionnel)</div>
+      <div style={{fontSize:11.8,color:"var(--muted)",marginBottom:8}}>Si vous n'avez pas encore saisi le titre/l'impact ci-dessous, joindre directement le PDF (scanné ou natif) permet à la plateforme d'en extraire automatiquement le contenu, un extrait et le découpage par article/chapitre/page.</div>
+      <input key="watch-file-input" type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" onChange={e=>setFile(e.target.files[0]||null)}/>
+    </div>
+
+    <div className="field"><label>Titre / objet{!file && " *"}</label><textarea rows={2} value={form.titre} onChange={e=>setForm({...form,titre:e.target.value})}/></div>
+    <div className="field"><label>Impact préliminaire{!file && " *"}</label><textarea rows={2} value={form.impact} onChange={e=>setForm({...form,impact:e.target.value})}/></div>
     <div className="field"><label>Lien source</label><input type="text" value={form.lien} onChange={e=>setForm({...form,lien:e.target.value})}/></div>
-    <button className="btn" onClick={submit} disabled={busy||!form.date||!form.source||!form.titre||!form.impact}>{busy?"Enregistrement…":"Ajouter à la veille"}</button>
+    <div className="field"><label>Départements / directions concernés (actuellement, ou dès l'entrée en vigueur du texte)</label>
+      <DepartmentsMultiSelect value={form.departements_concernes} onChange={v=>setForm({...form,departements_concernes:v})}/>
+    </div>
+    <button className="btn" onClick={submit} disabled={busy||!canSubmit}>{busy?"Enregistrement…":"Ajouter à la veille"}</button>
   </Modal>;
 }
 
@@ -1973,14 +2208,15 @@ function RegulatoryWatchTab(){
       {loading && <div className="empty">Chargement de la veille réglementaire…</div>}
       {!loading && !err && <table className="table-fixed">
         <colgroup>
-          <col style={{width:"11%"}}/><col style={{width:"11%"}}/><col style={{width:"34%"}}/>
-          <col style={{width:"26%"}}/><col style={{width:"8%"}}/><col style={{width:"10%"}}/>
+          <col style={{width:"9%"}}/><col style={{width:"9%"}}/><col style={{width:"26%"}}/>
+          <col style={{width:"19%"}}/><col style={{width:"15%"}}/><col style={{width:"7%"}}/><col style={{width:"9%"}}/>
         </colgroup>
         <thead><tr>
           <ThSort label="Date" col="date" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
           <ThSort label="Source" col="source" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
           <ThSort label="Objet" col="titre" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
           <th>Impact préliminaire</th>
+          <th>Départements concernés</th>
           <ThSort label="Vérifié" col="verifie" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
           <ThSort label="Statut" col="statut_suivi" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort}/>
         </tr></thead>
@@ -1989,13 +2225,17 @@ function RegulatoryWatchTab(){
             <tr key={w.id} style={{cursor:"pointer"}} onClick={()=>setSel(w)}>
               <td style={{whiteSpace:"nowrap"}}>{w.date}</td>
               <td><Badge>{w.source}</Badge></td>
-              <td><ClampedText text={w.titre} maxWidth={320}/></td>
-              <td><ClampedText text={w.impact} maxWidth={260} style={{color:"var(--muted)"}}/></td>
+              <td>
+                <ClampedText text={w.titre} maxWidth={230}/>
+                {w.qualite_extraction!=="non_extrait" && <div style={{fontSize:10.5,color:"var(--muted)",marginTop:2}}>📄 {w.nb_articles} <WatchDecoupageLabel type_decoupage={w.type_decoupage}/></div>}
+              </td>
+              <td><ClampedText text={w.impact} maxWidth={180} style={{color:"var(--muted)"}}/></td>
+              <td><DepartmentChips value={w.departements_concernes} maxShown={2}/></td>
               <td>{w.verifie ? <span className="badge b-green">Oui</span> : <span className="badge b-amber">Non</span>}</td>
               <td><span className="badge b-navy" style={{fontSize:11}}>{w.statut_suivi}</span></td>
             </tr>
           ))}
-          {sorted.length===0 && <tr><td colSpan="6" className="empty">Aucune entrée ne correspond aux filtres.</td></tr>}
+          {sorted.length===0 && <tr><td colSpan="7" className="empty">Aucune entrée ne correspond aux filtres.</td></tr>}
         </tbody>
       </table>}
     </div>
@@ -2595,10 +2835,10 @@ function formatTaille(octets){
   return (octets/(1024*1024)).toFixed(1)+" Mo";
 }
 
-async function downloadAttachment(att){
+async function downloadAttachment(att, basePath){
   const token = getToken();
   const headers = token ? {Authorization:"Bearer "+token} : {};
-  const res = await fetch(API_BASE+"/doc-reference/attachments/"+att.id+"/download", {headers});
+  const res = await fetch(API_BASE+(basePath||"/doc-reference")+"/attachments/"+att.id+"/download", {headers});
   if(!res.ok) throw new Error("Téléchargement impossible");
   const blob = await res.blob();
   const url = window.URL.createObjectURL(blob);
@@ -2664,7 +2904,8 @@ function ExportButtons({basePath, baseFilename, params}){
   </>;
 }
 
-function AttachmentsSection({itemId,canEdit,onChanged}){
+function AttachmentsSection({itemId,canEdit,onChanged,basePath}){
+  const base = basePath || "/doc-reference";
   const [attachments,setAttachments] = useState([]);
   const [loading,setLoading] = useState(true);
   const [err,setErr] = useState(null);
@@ -2677,9 +2918,9 @@ function AttachmentsSection({itemId,canEdit,onChanged}){
 
   function load(){
     setLoading(true); setErr(null);
-    apiFetch("/doc-reference/"+itemId+"/attachments").then(setAttachments).catch(e=>setErr(e.message)).finally(()=>setLoading(false));
+    apiFetch(base+"/"+itemId+"/attachments").then(setAttachments).catch(e=>setErr(e.message)).finally(()=>setLoading(false));
   }
-  useEffect(load, [itemId]);
+  useEffect(load, [itemId, base]);
 
   async function submit(){
     setBusy(true); setErr(null);
@@ -2688,7 +2929,7 @@ function AttachmentsSection({itemId,canEdit,onChanged}){
       if(libelle.trim()) fd.append("libelle", libelle.trim());
       if(mode==="lien"){ fd.append("url", url.trim()); }
       else { if(file) fd.append("fichier", file); }
-      await apiFetch("/doc-reference/"+itemId+"/attachments", {method:"POST", body: fd});
+      await apiFetch(base+"/"+itemId+"/attachments", {method:"POST", body: fd});
       setAdding(false); setLibelle(""); setUrl(""); setFile(null); setMode("fichier");
       load();
       if(onChanged) onChanged();
@@ -2698,7 +2939,7 @@ function AttachmentsSection({itemId,canEdit,onChanged}){
   async function remove(att){
     if(!window.confirm("Supprimer cette pièce jointe ?")) return;
     try{
-      await apiFetch("/doc-reference/attachments/"+att.id, {method:"DELETE"});
+      await apiFetch(base+"/attachments/"+att.id, {method:"DELETE"});
       load();
       if(onChanged) onChanged();
     }catch(e){ setErr(e.message); }
@@ -2731,7 +2972,7 @@ function AttachmentsSection({itemId,canEdit,onChanged}){
             </div>
           </div>
           <div style={{display:"flex",gap:6,flexShrink:0}}>
-            {a.kind==="fichier" && <button className="btn-outline" style={{fontSize:11,padding:"3px 8px"}} onClick={()=>downloadAttachment(a).catch(e=>setErr(e.message))}>Télécharger</button>}
+            {a.kind==="fichier" && <button className="btn-outline" style={{fontSize:11,padding:"3px 8px"}} onClick={()=>downloadAttachment(a, base).catch(e=>setErr(e.message))}>Télécharger</button>}
             {canEdit && <button className="btn-outline" style={{fontSize:11,padding:"3px 8px",color:"var(--red)"}} onClick={()=>remove(a)}>Supprimer</button>}
           </div>
         </div>
@@ -2773,7 +3014,7 @@ function DocRefArticleCard({article,canEdit,onEdit}){
   return <div className="article-card">
     <div className="article-head">
       <div>
-        <span className="article-num">Art. {article.numero}</span>
+        <span className="article-num">{sectionLabel(article)}</span>
         {article.titre_section && <div className="article-title">{article.titre_section}</div>}
       </div>
       <div className="article-badges">
@@ -2790,7 +3031,8 @@ function DocRefArticleCard({article,canEdit,onEdit}){
   </div>;
 }
 
-function DocRefArticleEditForm({article,onSave,onCancel}){
+function DocRefArticleEditForm({article,onSave,onCancel,endpoint}){
+  const base = endpoint || "/doc-reference-articles";
   const [form,setForm] = useState({
     titre_section: article.titre_section||"",
     contenu: article.contenu||"",
@@ -2803,7 +3045,7 @@ function DocRefArticleEditForm({article,onSave,onCancel}){
   async function save(){
     setBusy(true); setErr(null);
     try{
-      const updated = await apiFetch("/doc-reference-articles/"+article.id, {method:"PATCH", body: JSON.stringify(form)});
+      const updated = await apiFetch(base+"/"+article.id, {method:"PATCH", body: JSON.stringify(form)});
       onSave(updated);
     }catch(e){ setErr(e.message); }finally{ setBusy(false); }
   }

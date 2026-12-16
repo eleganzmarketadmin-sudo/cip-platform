@@ -235,6 +235,89 @@ def parse_articles(texte: str) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
+# 4bis. Repli : découpage par chapitre, puis par page (demande du 16/12/2026,
+# veille réglementaire — « regrouper article par article ou chapitre par
+# chapitre ou page par page suivant la complexité de chaque fichier et
+# disposition »). Un texte qui n'a pas de structure en "Article N" n'est pas
+# pour autant forcément un bloc unique : beaucoup de textes RDC sont
+# structurés en chapitres/sections ("CHAPITRE II : ...") sans article numéroté,
+# et à défaut la pagination elle-même reste un repère de navigation utile —
+# jamais une interprétation du contenu, uniquement une autre façon de le
+# découper pour la lecture.
+# ---------------------------------------------------------------------------
+
+CHAPITRE_RE = re.compile(
+    r"^\s*(CHAPITRE|SECTION)\s+([IVXLCDM]+|\d+)\s*[:\.\-]?\s*(.*)$",
+    re.MULTILINE | re.IGNORECASE,
+)
+
+PAGE_SPLIT_RE = re.compile(r"\x0c|--PAGE \d+--")
+
+_MAX_SECTION_CHARS = 6000
+
+
+def _truncate(content: str) -> str:
+    if len(content) > _MAX_SECTION_CHARS:
+        return content[:_MAX_SECTION_CHARS].rsplit(" ", 1)[0] + " [...texte tronqué...]"
+    return content
+
+
+def parse_chapters(texte: str) -> list[dict]:
+    """Découpage par CHAPITRE/SECTION — seulement si au moins deux en-têtes
+    sont détectés (sinon le découpage n'apporterait rien par rapport au texte
+    intégral)."""
+    matches = list(CHAPITRE_RE.finditer(texte))
+    if len(matches) < 2:
+        return []
+    rows = []
+    for i, m in enumerate(matches):
+        start = m.end()
+        end = matches[i + 1].start() if i + 1 < len(matches) else len(texte)
+        content = re.sub(r"--PAGE \d+--", " ", texte[start:end])
+        content = _truncate(re.sub(r"\s+", " ", content).strip())
+        titre_section = (m.group(3) or "").strip() or None
+        rows.append({
+            "numero": m.group(2),
+            "titre_section": titre_section,
+            "contenu": content,
+            "sanction_detectee": bool(SANCTION_RE.search(content)),
+        })
+    return rows
+
+
+def parse_pages(texte: str) -> list[dict]:
+    """Dernier repli : une section par page du document (saut de page détecté
+    par `pdftotext`, ou marqueur "--PAGE N--" inséré par l'OCR) — seulement si
+    au moins deux pages distinctes sont trouvées."""
+    parts = [re.sub(r"\s+", " ", p).strip() for p in PAGE_SPLIT_RE.split(texte)]
+    parts = [p for p in parts if p]
+    if len(parts) < 2:
+        return []
+    rows = []
+    for i, content in enumerate(parts, 1):
+        content = _truncate(content)
+        rows.append({
+            "numero": f"Page {i}",
+            "titre_section": None,
+            "contenu": content,
+            "sanction_detectee": bool(SANCTION_RE.search(content)),
+        })
+    return rows
+
+
+def extract_resume_auto(texte: str, max_chars: int = 600) -> str:
+    """Extrait automatique (début du texte, tel quel) — jamais une
+    interprétation ou une reformulation du contenu (honnêteté réglementaire,
+    rubrique 53) : sert de point de départ à vérifier et à reformuler en un
+    vrai résumé par un responsable, jamais affiché comme un résumé validé."""
+    clean = re.sub(r"--PAGE \d+--", " ", texte)
+    clean = re.sub(r"\s+", " ", clean).strip()
+    if len(clean) <= max_chars:
+        return clean
+    return clean[:max_chars].rsplit(" ", 1)[0] + "…"
+
+
+# ---------------------------------------------------------------------------
 # 5. Point d'entrée unique du pipeline
 # ---------------------------------------------------------------------------
 
@@ -247,6 +330,8 @@ class IngestionResult:
     qualite_extraction: str
     articles: list[dict] = field(default_factory=list)
     texte_integral: str = ""
+    type_decoupage: str = "aucun"  # aucun | article | chapitre | page
+    resume_auto: str = ""
 
 
 def run_ingestion_pipeline(pdf_path: str, filename: str) -> IngestionResult:
@@ -260,11 +345,28 @@ def run_ingestion_pipeline(pdf_path: str, filename: str) -> IngestionResult:
             qualite_extraction="echec_extraction",
             articles=[],
             texte_integral="",
+            type_decoupage="aucun",
+            resume_auto="",
         )
 
     ref_info = detect_reference(filename, extraction.texte)
     thematique = classify_theme(filename, extraction.texte)
+
+    # Découpage adaptatif selon la structure réellement détectée dans le
+    # document (demande du 16/12/2026) : article, à défaut chapitre/section, à
+    # défaut page — jamais un découpage inventé ou forcé.
     articles = parse_articles(extraction.texte)
+    type_decoupage = "article"
+    if not articles:
+        articles = parse_chapters(extraction.texte)
+        type_decoupage = "chapitre"
+    if not articles:
+        articles = parse_pages(extraction.texte)
+        type_decoupage = "page"
+    if not articles:
+        type_decoupage = "aucun"
+
+    resume_auto = extract_resume_auto(extraction.texte) if extraction.texte.strip() else ""
 
     return IngestionResult(
         reference=ref_info["reference"],
@@ -274,4 +376,6 @@ def run_ingestion_pipeline(pdf_path: str, filename: str) -> IngestionResult:
         qualite_extraction=extraction.qualite,
         articles=articles,
         texte_integral=extraction.texte if not articles else "",
+        type_decoupage=type_decoupage,
+        resume_auto=resume_auto,
     )

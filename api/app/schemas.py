@@ -467,6 +467,14 @@ class RegulatoryWatchItemOut(BaseModel):
     responsable_suivi: Optional[str]
     commentaire: Optional[str]
     modifie_manuellement: bool
+    departements_concernes: Optional[str] = None
+    nb_articles: int = 0
+    qualite_extraction: str = "non_extrait"
+    type_decoupage: str = "aucun"
+    texte_integral: Optional[str] = None
+    texte_integral_disponible: bool = False
+    resume_auto: Optional[str] = None
+    source_extraction_attachment_id: Optional[int] = None
     created_at: datetime
     updated_at: datetime
 
@@ -481,6 +489,7 @@ class RegulatoryWatchItemCreate(BaseModel):
     statut_suivi: str = "À analyser"
     responsable_suivi: Optional[str] = None
     commentaire: Optional[str] = None
+    departements_concernes: Optional[str] = None
 
 
 class RegulatoryWatchItemUpdate(BaseModel):
@@ -498,6 +507,43 @@ class RegulatoryWatchItemUpdate(BaseModel):
     statut_suivi: Optional[str] = None
     responsable_suivi: Optional[str] = None
     commentaire: Optional[str] = None
+    departements_concernes: Optional[str] = None
+
+
+class RegulatoryWatchAttachmentOut(BaseModel):
+    id: int
+    regulatory_watch_item_id: int
+    kind: str
+    nom_fichier: Optional[str]
+    content_type: Optional[str]
+    taille_octets: Optional[int]
+    url: Optional[str]
+    libelle: Optional[str]
+    ajoute_par: Optional[str]
+    created_at: datetime
+
+
+class RegulatoryWatchArticleOut(BaseModel):
+    id: int
+    regulatory_watch_item_id: int
+    kind: str
+    numero: str
+    titre_section: Optional[str]
+    contenu: str
+    sanction_detectee: bool
+    montant_sanction: Optional[str]
+    ordre: int
+    modifie_manuellement: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class RegulatoryWatchArticleUpdate(BaseModel):
+    titre_section: Optional[str] = None
+    contenu: Optional[str] = None
+    sanction_detectee: Optional[bool] = None
+    montant_sanction: Optional[str] = None
+    ordre: Optional[int] = None
 
 
 class BccCorrespondanceOut(BaseModel):

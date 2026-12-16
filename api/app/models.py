@@ -546,6 +546,83 @@ class RegulatoryWatchItem(SQLModel, table=True):
     responsable_suivi: Optional[str] = Field(default=None)
     commentaire: Optional[str] = Field(default=None)
     modifie_manuellement: bool = Field(default=False)
+
+    # --- Ajout du 16/12/2026 : plusieurs départements/directions de la banque
+    # peuvent être concernés par un même texte de veille, dès maintenant ou
+    # seulement à son entrée en vigueur (demande : « ajouter une colonne où on
+    # va sélectionner les départements ou directions concernées ou qui le
+    # seront à son effectivité »). Stocké en texte simple (plusieurs valeurs
+    # séparées par " | ") plutôt qu'une table de liaison, pour rester cohérent
+    # avec le reste du prototype (ex. responsable_suivi) — le frontend
+    # propose une liste de départements courants, plus un champ libre pour
+    # ceux propres à l'institution.
+    departements_concernes: Optional[str] = Field(
+        default=None,
+        description="Départements/directions concernés, séparés par ' | ' (ex. 'LBC/FTP | Juridique')",
+    )
+
+    # --- Ajout du 16/12/2026 : beaucoup d'institutions n'ont pas de veille
+    # automatisée — possibilité de scanner/joindre directement le texte
+    # (projet de loi, instruction publiée...) : reprend le même pipeline
+    # d'extraction que le pack réglementaire et la bibliothèque documentaire
+    # (app/ingestion.py), avec un découpage qui s'adapte à la structure
+    # réellement détectée (article, à défaut chapitre, à défaut page) et un
+    # extrait automatique (jamais un résumé interprété — à vérifier et à
+    # reformuler par un responsable).
+    nb_articles: int = Field(default=0, description="Nombre de sections extraites automatiquement du PDF joint")
+    qualite_extraction: str = Field(
+        default="non_extrait",
+        description="non_extrait (aucun PDF joint) | ok | ocr_faible | echec_extraction",
+    )
+    type_decoupage: str = Field(
+        default="aucun",
+        description="aucun | article | chapitre | page — nature du découpage retenu automatiquement",
+    )
+    texte_integral: Optional[str] = Field(default=None)
+    texte_integral_disponible: bool = Field(default=False)
+    resume_auto: Optional[str] = Field(
+        default=None,
+        description="Extrait automatique (début du texte, non reformulé) — jamais affiché comme un résumé validé",
+    )
+    source_extraction_attachment_id: Optional[int] = Field(default=None)
+
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class RegulatoryWatchAttachment(SQLModel, table=True):
+    """Pièce jointe d'une entrée de veille réglementaire — même principe que
+    DocReferenceAttachment (fichier stocké en base, ou simple lien externe).
+    Permet de joindre directement un projet de loi, une instruction publiée,
+    etc., même sans infrastructure de veille automatisée."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    regulatory_watch_item_id: int = Field(foreign_key="regulatorywatchitem.id", index=True)
+    kind: str = Field(description="fichier | lien")
+    nom_fichier: Optional[str] = Field(default=None)
+    content_type: Optional[str] = Field(default=None)
+    taille_octets: Optional[int] = Field(default=None)
+    contenu: Optional[bytes] = Field(default=None, sa_column=Column(LargeBinary))
+    url: Optional[str] = Field(default=None)
+    libelle: Optional[str] = Field(default=None)
+    ajoute_par: Optional[str] = Field(default=None)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class RegulatoryWatchArticle(SQLModel, table=True):
+    """Découpage automatique (article/chapitre/page) d'un PDF joint à une
+    entrée de veille réglementaire — même principe que DocReferenceArticle."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    regulatory_watch_item_id: int = Field(foreign_key="regulatorywatchitem.id", index=True)
+    kind: str = Field(default="article", description="article | chapitre | page")
+    numero: str = Field(description="Ex. '1', 'II', 'Page 3'")
+    titre_section: Optional[str] = Field(default=None)
+    contenu: str = Field(description="Contenu extrait — jamais inventé")
+    sanction_detectee: bool = Field(default=False)
+    montant_sanction: Optional[str] = Field(default=None)
+    ordre: int = Field(default=0)
+    modifie_manuellement: bool = Field(default=False)
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 

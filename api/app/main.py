@@ -17,6 +17,7 @@ from .routers import (
     doc_reference_articles,
     regulatory_reports,
     regulatory_watch,
+    regulatory_watch_articles,
     bcc_relations,
     sanctions_index,
 )
@@ -54,6 +55,7 @@ app.include_router(doc_reference.router)
 app.include_router(doc_reference_articles.router)
 app.include_router(regulatory_reports.router)
 app.include_router(regulatory_watch.router)
+app.include_router(regulatory_watch_articles.router)
 app.include_router(bcc_relations.router)
 app.include_router(sanctions_index.router)
 
