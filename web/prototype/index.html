@@ -2829,7 +2829,7 @@ function DocReferenceEditForm({item,onSave,onCancel}){
           .filter(t=>!filtreTextes || (t.reference+" "+t.titre).toLowerCase().includes(filtreTextes.toLowerCase()))
           .map(t=> <option key={t.id} value={t.id}>{t.reference+" — "+t.titre.slice(0,100)}</option>)}
       </select>
-      <div style={{fontSize:11,color:"var(--muted)",marginTop:3}}>Une fois ce document effectivement collecté et identifié dans le pack, le rapprocher ici affiche sa présentation complète (articles, PDF source) au clic sur cette ligne.</div>
+      <div style={{fontSize:11,color:"var(--muted)",marginTop:3}}>Si ce texte est déjà collecté et extrait dans le pack (PDF joint, articles), l'enregistrement ci-dessous les recopie directement sur cette entrée — vous n'avez pas à les rejoindre.</div>
       {item.cle_canonique && <div style={{fontSize:10.5,color:"var(--muted)",marginTop:4}}>Clé de rapprochement calculée pour cette entrée : <code>{item.cle_canonique}</code></div>}
     </div>
     <div style={{display:"flex",gap:8,marginTop:6}}>
@@ -3423,11 +3423,13 @@ function ReconciliationModal({onClose,onConfirmed}){
       Un même texte (ex. une instruction BCC) peut déjà être entièrement collecté et extrait dans le <b>Pack
       réglementaire RDC</b> tout en apparaissant encore « à collecter » ici, sous une référence légèrement
       différente — ce n'est qu'un défaut de rapprochement entre les deux menus, pas une absence réelle du
-      texte. Cet outil propose des correspondances ; rien n'est lié sans votre confirmation.
+      texte. Cet outil propose des correspondances ; rien n'est lié sans votre confirmation. En confirmant,
+      le PDF déjà joint et les articles déjà extraits côté Pack réglementaire sont également recopiés ici —
+      vous n'avez pas à les rejoindre/téléverser une seconde fois.
     </div>
     {err && <div style={{background:"var(--red-bg)",color:"var(--red)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>{err}</div>}
     {result && <div style={{background:"var(--green-bg)",color:"var(--green)",fontSize:12.5,padding:"8px 10px",borderRadius:7,marginBottom:10}}>
-      {result.confirmes} rapprochement(s) confirmé(s) — statut de collecte avancé automatiquement à « Reçu » quand il n'était pas déjà plus avancé.
+      {result.confirmes} rapprochement(s) confirmé(s) — PDF et articles déjà extraits recopiés depuis le Pack réglementaire, statut de collecte avancé à « Reçu » quand du contenu a effectivement été retrouvé.
       {result.echecs.length>0 && " "+result.echecs.length+" échec(s) : "+result.echecs.join("; ")}
     </div>}
     {loading && <div className="empty">Analyse en cours…</div>}

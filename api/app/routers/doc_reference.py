@@ -21,7 +21,7 @@ from sqlmodel import Session, select
 
 from .. import ingestion
 from ..database import get_session
-from ..reconciliation import canonical_key, find_candidates
+from ..reconciliation import canonical_key, find_candidates, inherit_collected_content
 from ..deps import EXPORT_ROLES, get_current_user, require_role
 from ..export_utils import build_pdf_table, build_xlsx_table
 from ..models import DocReferenceArticle, DocReferenceAttachment, DocReferenceItem, RegulatoryText, User
@@ -268,11 +268,19 @@ def reconciliation_confirm(
             echecs.append(f"Texte du pack {lien.regulatory_text_id} introuvable (entrée {item.code})")
             continue
         item.regulatory_text_id = text.id
-        # Le texte existe effectivement dans le pack réglementaire : on fait
-        # avancer le statut de collecte s'il n'est pas déjà plus avancé
-        # (jamais en arrière, et jamais sur "Validé"/"Non applicable" qui
-        # restent des décisions humaines distinctes).
-        if item.statut_collecte in ("À rechercher", "À collecter", "À élaborer"):
+
+        # Retour du 18/12/2026 : la confirmation ne doit pas se limiter à
+        # poser le lien d'ID — il faut aussi rapatrier ce qui est déjà
+        # réellement collecté côté Pack réglementaire (PDF + articles
+        # extraits), plutôt que de laisser l'entrée de la bibliothèque
+        # attendre un nouveau téléversement du même document.
+        rapatrie = inherit_collected_content(session, item, text, current_user.full_name)
+
+        # Le statut de collecte n'avance que si quelque chose de réel a
+        # effectivement été rapatrié (PDF et/ou articles) — jamais sur la
+        # seule foi du lien, ce qui reviendrait à afficher "Reçu" pour un
+        # texte du pack lui-même encore vide (honnêteté réglementaire).
+        if rapatrie["contenu_recupere"] and item.statut_collecte in ("À rechercher", "À collecter", "À élaborer"):
             item.statut_collecte = "Reçu"
         item.modifie_manuellement = True
         item.updated_at = datetime.utcnow()
@@ -380,12 +388,23 @@ def update_item(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"Statut de collecte invalide — valeurs possibles : {', '.join(VALID_STATUTS)}",
         )
-    if data.get("regulatory_text_id") is not None and not session.get(RegulatoryText, data["regulatory_text_id"]):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Texte du pack réglementaire introuvable")
+    lien_texte = None
+    if data.get("regulatory_text_id") is not None:
+        lien_texte = session.get(RegulatoryText, data["regulatory_text_id"])
+        if not lien_texte:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Texte du pack réglementaire introuvable")
     for field, value in data.items():
         setattr(item, field, value)
     if "reference_identifiant" in data or "referentiel_document" in data:
         item.cle_canonique = canonical_key(item.reference_identifiant, item.referentiel_document)
+    if lien_texte is not None:
+        # Même règle que /reconciliation-confirm (demande du 18/12/2026) : un
+        # rapprochement manuel, via le formulaire de rattachement, rapatrie
+        # lui aussi le PDF et les articles déjà extraits côté Pack
+        # réglementaire — pas seulement l'identifiant du lien.
+        rapatrie = inherit_collected_content(session, item, lien_texte, current_user.full_name)
+        if rapatrie["contenu_recupere"] and item.statut_collecte in ("À rechercher", "À collecter", "À élaborer"):
+            item.statut_collecte = "Reçu"
     item.modifie_manuellement = True
     item.updated_at = datetime.utcnow()
     session.add(item)

@@ -188,3 +188,164 @@ def backfill_canonical_keys(session) -> dict:
     if any(counts.values()):
         session.commit()
     return counts
+
+
+def inherit_collected_content(session, item, text, utilisateur: Optional[str] = None) -> dict:
+    """Retour du 18/12/2026 : « il était question de partir de ce qui existait
+    et semblait correct soit pack réglementaire et aller compléter chaque
+    ligne correspondante [...] et attacher la même fichier pdf [...] une
+    ligne qui parle de l'instruction 13 ne devrait pas attendre qu'on
+    attache le pdf au moment où il a déjà été chargé donc il faut ramener
+    les infos ».
+
+    La première version du rapprochement (16/12/2026) se contentait de poser
+    `DocReferenceItem.regulatory_text_id` et d'avancer le statut de collecte
+    — sans jamais rapatrier le PDF ni les articles déjà extraits côté Pack
+    réglementaire RDC. Résultat concret et à juste titre perçu comme une
+    régression : une entrée passait à « Reçu » tout en continuant d'afficher
+    « aucune pièce jointe » et « aucun contenu extrait », comme si rien
+    n'avait réellement été collecté — l'inverse de l'honnêteté réglementaire
+    recherchée.
+
+    Cette fonction copie, depuis le texte du Pack réglementaire déjà
+    rapproché, CE QUI EXISTE RÉELLEMENT (jamais rien d'inventé) :
+      - le PDF source déjà joint (RegulatoryTextAttachment), s'il existe,
+        vers une nouvelle pièce jointe de la bibliothèque (DocReferenceAttachment),
+        clairement annotée comme reprise automatiquement (traçabilité de la
+        provenance) ;
+      - les articles/sections déjà extraits (RegulatoryArticle) vers
+        DocReferenceArticle, en préservant toute correction déjà faite
+        manuellement côté bibliothèque (même règle de protection que pour un
+        nouveau PDF joint directement — voir doc_reference._extract_doc_reference_content).
+
+    Idempotent (un second appel sur le même couple ne duplique ni la pièce
+    jointe ni les articles) et sans effet si le texte du pack lui-même n'a
+    encore ni PDF ni articles — dans ce cas il n'y a simplement rien de
+    réel à rapatrier, et l'appelant ne doit pas faire avancer le statut de
+    collecte sur la seule foi du lien (voir `contenu_recupere` dans le
+    retour).
+    """
+    from .models import DocReferenceArticle, DocReferenceAttachment, RegulatoryArticle, RegulatoryTextAttachment
+    from sqlmodel import select
+    from datetime import datetime
+
+    resultat = {"pdf_copie": False, "nb_articles_copies": 0, "contenu_recupere": False}
+
+    attachment_pack = session.exec(
+        select(RegulatoryTextAttachment).where(RegulatoryTextAttachment.regulatory_text_id == text.id)
+    ).first()
+
+    nouvelle_piece = None
+    marqueur = f"[rapprochement:regulatorytext:{text.id}]"
+    if attachment_pack:
+        deja_copiee = session.exec(
+            select(DocReferenceAttachment).where(
+                DocReferenceAttachment.doc_reference_item_id == item.id,
+                DocReferenceAttachment.libelle.contains(marqueur),
+            )
+        ).first()
+        if deja_copiee:
+            nouvelle_piece = deja_copiee
+        else:
+            nouvelle_piece = DocReferenceAttachment(
+                doc_reference_item_id=item.id,
+                kind="fichier",
+                nom_fichier=attachment_pack.nom_fichier,
+                content_type=attachment_pack.content_type,
+                taille_octets=attachment_pack.taille_octets,
+                contenu=attachment_pack.contenu,
+                libelle=f"Repris automatiquement du Pack réglementaire RDC — texte « {text.reference} » {marqueur}",
+                ajoute_par=utilisateur or "Rapprochement automatique",
+            )
+            session.add(nouvelle_piece)
+            session.commit()
+            session.refresh(nouvelle_piece)
+            resultat["pdf_copie"] = True
+
+    articles_pack = session.exec(
+        select(RegulatoryArticle)
+        .where(RegulatoryArticle.regulatory_text_id == text.id)
+        .order_by(RegulatoryArticle.ordre)
+    ).all()
+    if articles_pack:
+        existants = session.exec(
+            select(DocReferenceArticle).where(DocReferenceArticle.doc_reference_item_id == item.id)
+        ).all()
+        preserves = {a.numero for a in existants if a.modifie_manuellement}
+        for a in existants:
+            if not a.modifie_manuellement:
+                session.delete(a)
+        nb_total = len(preserves)
+        for i, art in enumerate(articles_pack):
+            if art.numero in preserves:
+                continue
+            session.add(DocReferenceArticle(
+                doc_reference_item_id=item.id,
+                kind=art.kind,
+                numero=art.numero,
+                titre_section=art.titre_section,
+                contenu=art.contenu,
+                sanction_detectee=art.sanction_detectee,
+                montant_sanction=art.montant_sanction,
+                ordre=i,
+            ))
+            nb_total += 1
+            resultat["nb_articles_copies"] += 1
+
+        item.nb_articles = nb_total
+        item.qualite_extraction = text.qualite_extraction
+        texte_integral_art = next((a for a in articles_pack if a.kind == "texte_integral"), None)
+        if texte_integral_art:
+            item.texte_integral = texte_integral_art.contenu
+            item.texte_integral_disponible = True
+        if nouvelle_piece:
+            item.source_extraction_attachment_id = nouvelle_piece.id
+        item.updated_at = datetime.utcnow()
+        session.add(item)
+
+    resultat["contenu_recupere"] = bool(attachment_pack) or bool(articles_pack)
+    return resultat
+
+
+def backfill_inherited_content(session) -> dict:
+    """Rattrapage, appelé à chaque démarrage comme `backfill_canonical_keys` :
+    pour toute entrée de la bibliothèque DÉJÀ reliée à un texte du pack
+    (`regulatory_text_id` déjà posé — rapprochement confirmé avant ce
+    correctif du 18/12/2026, ou fait manuellement) mais qui n'a encore
+    reçu ni pièce jointe ni article extrait, rapatrie maintenant ce
+    contenu. Ne touche jamais une entrée qui a déjà sa propre pièce jointe
+    ou ses propres articles (collecte indépendante déjà faite — jamais
+    écrasée par le contenu du pack)."""
+    from .models import DocReferenceAttachment, DocReferenceItem, RegulatoryText
+    from sqlmodel import select
+
+    counts = {"items_completes": 0, "nb_articles_copies": 0, "pdf_copies": 0}
+    items = session.exec(
+        select(DocReferenceItem).where(DocReferenceItem.regulatory_text_id.is_not(None))
+    ).all()
+    for item in items:
+        if item.nb_articles > 0:
+            continue
+        deja_une_piece = session.exec(
+            select(DocReferenceAttachment).where(DocReferenceAttachment.doc_reference_item_id == item.id)
+        ).first()
+        if deja_une_piece:
+            continue
+        text = session.get(RegulatoryText, item.regulatory_text_id)
+        if not text:
+            continue
+        rapatrie = inherit_collected_content(session, item, text, "Rapprochement automatique (rattrapage au démarrage)")
+        if rapatrie["contenu_recupere"]:
+            counts["items_completes"] += 1
+            counts["nb_articles_copies"] += rapatrie["nb_articles_copies"]
+            if rapatrie["pdf_copie"]:
+                counts["pdf_copies"] += 1
+            if item.statut_collecte in ("À rechercher", "À collecter", "À élaborer"):
+                from datetime import datetime
+                item.statut_collecte = "Reçu"
+                item.updated_at = datetime.utcnow()
+                session.add(item)
+
+    if any(counts.values()):
+        session.commit()
+    return counts

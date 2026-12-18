@@ -73,11 +73,21 @@ def on_startup():
     # exécuté à chaque démarrage, pour rester à jour, mais sans coût notable
     # (quelques centaines de lignes). Voir app/reconciliation.py.
     from .database import engine as _engine
-    from .reconciliation import backfill_canonical_keys
+    from .reconciliation import backfill_canonical_keys, backfill_inherited_content
     from sqlmodel import Session as _Session
 
     with _Session(_engine) as _session:
         backfill_canonical_keys(_session)
+        # Retour du 18/12/2026 : « il ne faut pas attendre qu'on attache le
+        # pdf au moment où il a déjà été chargé [...] il faut ramener les
+        # infos » — pour toute entrée de la bibliothèque déjà reliée à un
+        # texte du pack réglementaire (lien confirmé avant ce correctif, ou
+        # fait manuellement) mais encore sans pièce jointe ni article
+        # extrait, rapatrie maintenant ce contenu déjà réellement collecté
+        # côté pack. Exécuté à chaque démarrage comme le rapprochement
+        # ci-dessus — pas seulement lors d'un import ponctuel — pour couvrir
+        # aussi les liens déjà en base en production.
+        backfill_inherited_content(_session)
 
     if settings.seed_demo_on_startup:
         # Déploiement préprod de test uniquement (CIP_SEED_DEMO=true) : charge
